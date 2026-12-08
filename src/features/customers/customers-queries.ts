@@ -106,3 +106,19 @@ export function useSetCustomerArchived(businessId: string) {
     },
   })
 }
+
+export function useBulkSetCustomerArchived(businessId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ ids, archived }: { ids: string[]; archived: boolean }) => {
+      const { error } = await supabase
+        .from('customers')
+        .update({ archived_at: archived ? new Date().toISOString() : null })
+        .in('id', ids)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['customers', businessId] })
+    },
+  })
+}

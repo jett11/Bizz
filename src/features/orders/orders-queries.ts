@@ -55,6 +55,9 @@ export function useOrder(id: string | undefined) {
 export type OrderLineItemInput =
   | { productId: string; quantity: number }
   | { menuItemId: string; quantity: number }
+  | { membershipPlanId: string; quantity: number }
+  | { serviceId: string; quantity: number }
+  | { courseId: string; quantity: number }
 
 export interface CreateOrderInput {
   customerId: string | null
@@ -74,11 +77,13 @@ export function useCreateOrder(businessId: string) {
         .rpc('create_order', {
           p_business_id: businessId,
           p_customer_id: input.customerId,
-          p_items: input.items.map((i) =>
-            'menuItemId' in i
-              ? { menu_item_id: i.menuItemId, quantity: i.quantity }
-              : { product_id: i.productId, quantity: i.quantity },
-          ),
+          p_items: input.items.map((i) => {
+            if ('menuItemId' in i) return { menu_item_id: i.menuItemId, quantity: i.quantity }
+            if ('membershipPlanId' in i) return { membership_plan_id: i.membershipPlanId, quantity: i.quantity }
+            if ('serviceId' in i) return { service_id: i.serviceId, quantity: i.quantity }
+            if ('courseId' in i) return { course_id: i.courseId, quantity: i.quantity }
+            return { product_id: i.productId, quantity: i.quantity }
+          }),
           p_discount: input.discount,
           p_tax: input.tax,
           p_notes: input.notes || null,
@@ -93,6 +98,10 @@ export function useCreateOrder(businessId: string) {
       void queryClient.invalidateQueries({ queryKey: ['orders', businessId] })
       void queryClient.invalidateQueries({ queryKey: ['products', businessId] })
       void queryClient.invalidateQueries({ queryKey: ['restaurant-tables', businessId] })
+      void queryClient.invalidateQueries({ queryKey: ['gym-members', businessId] })
+      void queryClient.invalidateQueries({ queryKey: ['customer-memberships'] })
+      void queryClient.invalidateQueries({ queryKey: ['students', businessId] })
+      void queryClient.invalidateQueries({ queryKey: ['student-enrollments'] })
     },
   })
 }

@@ -1,6 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { LoginPage } from '@/features/auth/login-page'
 import { RegisterPage } from '@/features/auth/register-page'
+import { ForgotPasswordPage } from '@/features/auth/forgot-password-page'
+import { ResetPasswordPage } from '@/features/auth/reset-password-page'
+import { TermsPage } from '@/features/legal/terms-page'
+import { PrivacyPage } from '@/features/legal/privacy-page'
 import { OnboardingWizard } from '@/features/onboarding/onboarding-wizard'
 import { RequireAuth } from '@/routes/require-auth'
 import { RequireBusiness } from '@/routes/require-business'
@@ -20,6 +24,13 @@ import { NotificationsPage } from '@/features/notifications/notifications-page'
 import { MenuItemsPage } from '@/features/restaurant/menu-items-page'
 import { TablesPage } from '@/features/restaurant/tables-page'
 import { BillingPage } from '@/features/restaurant/billing-page'
+import { MembershipPlansListPage } from '@/features/gym/membership-plans-list-page'
+import { AttendanceRoute } from '@/features/attendance/attendance-route'
+import { ServicesListPage } from '@/features/salon/services-list-page'
+import { AppointmentsPage } from '@/features/salon/appointments-page'
+import { CoursesListPage } from '@/features/coaching/courses-list-page'
+import { SuppliersListPage } from '@/features/wholesale/suppliers-list-page'
+import { JobsBoardPage } from '@/features/service/jobs-board-page'
 import { PlaceholderPage } from '@/components/placeholder-page'
 import { MODULE_ROUTES } from '@/components/layout/nav-config'
 
@@ -28,6 +39,10 @@ function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/terms" element={<TermsPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
 
       <Route element={<RequireAuth />}>
         <Route path="/onboarding" element={<OnboardingWizard />} />
@@ -49,6 +64,15 @@ function App() {
             <Route path="menu" element={<MenuItemsPage />} />
             <Route path="tables" element={<TablesPage />} />
             <Route path="billing" element={<BillingPage />} />
+            <Route path="memberships" element={<MembershipPlansListPage />} />
+            <Route path="attendance" element={<AttendanceRoute />} />
+            <Route path="services" element={<ServicesListPage />} />
+            <Route path="appointments" element={<AppointmentsPage />} />
+            <Route path="courses" element={<CoursesListPage />} />
+            <Route path="bulk-pricing" element={<ProductsListPage />} />
+            <Route path="suppliers" element={<SuppliersListPage />} />
+            <Route path="catalogue" element={<ServicesListPage />} />
+            <Route path="jobs" element={<JobsBoardPage />} />
             {Object.entries(MODULE_ROUTES)
               .filter(
                 ([key]) =>
@@ -62,6 +86,15 @@ function App() {
                     'menu',
                     'tables_orders',
                     'billing',
+                    'memberships',
+                    'attendance',
+                    'services',
+                    'appointments',
+                    'courses_batches',
+                    'bulk_pricing',
+                    'suppliers_inventory',
+                    'service_catalogue',
+                    'jobs',
                   ].includes(key),
               )
               .map(([key, { path }]) => (

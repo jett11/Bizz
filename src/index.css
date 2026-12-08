@@ -24,6 +24,10 @@
   --warning: #fbbf24;
   --warning-foreground: #2e2105;
   --border: #282833;
+  --border-subtle: rgb(255 255 255 / 6%);
+  --border-strong: rgb(255 255 255 / 14%);
+  --highlight: rgb(255 255 255 / 8%);
+  --surface-raised: #18181f;
   --input: #22222c;
   --ring: #8b5cf6;
   --radius: 1rem;
@@ -67,6 +71,10 @@
   --warning: #b45309;
   --warning-foreground: #fafafc;
   --border: #e5e5ec;
+  --border-subtle: rgb(15 15 20 / 6%);
+  --border-strong: rgb(15 15 20 / 14%);
+  --highlight: rgb(255 255 255 / 70%);
+  --surface-raised: #f4f3f8;
   --input: #e5e5ec;
   --ring: #7c3aed;
 
@@ -99,8 +107,13 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-surface-raised: var(--surface-raised);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -129,6 +142,18 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: 'cv05', 'cv11';
   }
+}
+
+@utility dot-grid {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 14%) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@utility edge-card {
+  position: relative;
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 0 var(--highlight);
 }

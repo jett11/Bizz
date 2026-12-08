@@ -102,3 +102,17 @@ export function useSetEmployeeStatus(businessId: string) {
     },
   })
 }
+
+export function useBulkSetEmployeeStatus(businessId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ ids, status }: { ids: string[]; status: 'active' | 'suspended' }) => {
+      const { error } = await supabase.from('business_memberships').update({ status }).in('id', ids)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['employees', businessId] })
+      void queryClient.invalidateQueries({ queryKey: ['team-members', businessId] })
+    },
+  })
+}

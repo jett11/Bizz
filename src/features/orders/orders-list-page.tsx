@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   type ColumnDef,
-  flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -15,18 +14,16 @@ import { ArrowUpDown, Plus, Search, ShoppingCart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  DataTable,
+  DataTablePagination,
+  DataTableViewOptions,
+} from '@/components/data-table/data-table'
 import { useBusiness } from '@/providers/business-provider'
 import { useOrders } from '@/features/orders/orders-queries'
+import { useCustomers } from '@/features/customers/customers-queries'
+import { WhatsAppButton } from '@/components/payments/whatsapp-button'
 import type { Order, OrderStatus } from '@/types/database'
 
 function formatMoney(n: number) {
@@ -54,6 +51,11 @@ export function OrdersListPage() {
   const [sorting, setSorting] = useState<SortingState>([{ id: 'created_at', desc: true }])
 
   const { data: orders, isLoading } = useOrders(currentBusiness?.id)
+  const { data: customers } = useCustomers(currentBusiness?.id, true)
+  const customerPhone = useMemo(
+    () => new Map((customers ?? []).map((c) => [c.id, c.phone])),
+    [customers],
+  )
 
   const rows = useMemo(() => {
     const list = orders ?? []
@@ -87,21 +89,25 @@ export function OrdersListPage() {
       {
         accessorKey: 'created_at',
         header: 'Date',
+        meta: { label: 'Date' },
         cell: ({ getValue }) => format(new Date(getValue<string>()), 'd MMM yyyy'),
       },
       {
         accessorKey: 'total',
         header: 'Total',
+        meta: { label: 'Total' },
         cell: ({ getValue }) => formatMoney(getValue<number>()),
       },
       {
         accessorKey: 'payment_status',
         header: 'Payment',
+        meta: { label: 'Payment' },
         cell: ({ getValue }) => <span className="capitalize">{getValue<string>()}</span>,
       },
       {
         accessorKey: 'status',
         header: 'Status',
+        meta: { label: 'Status' },
         cell: ({ getValue }) => {
           const status = getValue<OrderStatus>()
           return (
@@ -111,8 +117,26 @@ export function OrdersListPage() {
           )
         },
       },
+      {
+        id: 'remind',
+        header: '',
+        cell: ({ row }) => {
+          const order = row.original
+          const due = order.payment_status === 'unpaid' || order.payment_status === 'partial'
+          if (!due || !order.customer_id) return null
+          return (
+            <WhatsAppButton
+              phone={customerPhone.get(order.customer_id)}
+              message={`Hi, this is a reminder that ${formatMoney(order.total)} is pending for order ${order.order_number}.`}
+              label="Remind"
+              size="sm"
+              variant="ghost"
+            />
+          )
+        },
+      },
     ],
-    [navigate],
+    [navigate, customerPhone],
   )
 
   const table = useReactTable({
@@ -167,69 +191,23 @@ export function OrdersListPage() {
             <SelectItem value="refunded">Refunded</SelectItem>
           </SelectContent>
         </Select>
-      </div>
-
-      <div className="rounded-xl border border-border">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((hg) => (
-              <TableRow key={hg.id}>
-                {hg.headers.map((h) => (
-                  <TableHead key={h.id}>
-                    {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {isLoading &&
-              Array.from({ length: 5 }).map((_, i) => (
-                <TableRow key={i}>
-                  <TableCell colSpan={columns.length}>
-                    <Skeleton className="h-6 w-full" />
-                  </TableCell>
-                </TableRow>
-              ))}
-            {!isLoading && table.getRowModel().rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-40 text-center text-muted-foreground">
-                  <div className="flex flex-col items-center gap-2">
-                    <ShoppingCart className="size-8 text-muted-foreground/50" />
-                    No orders yet.
-                  </div>
-                </TableCell>
-              </TableRow>
-            )}
-            {!isLoading &&
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-          </TableBody>
-        </Table>
-      </div>
-
-      {table.getPageCount() > 1 && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
-              Previous
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
-              Next
-            </Button>
-          </div>
+        <div className="ml-auto">
+          <DataTableViewOptions table={table} />
         </div>
-      )}
+      </div>
+
+      <DataTable
+        table={table}
+        isLoading={isLoading}
+        emptyState={
+          <div className="flex flex-col items-center gap-2">
+            <ShoppingCart className="size-8 text-muted-foreground/50" />
+            No orders yet.
+          </div>
+        }
+      />
+
+      <DataTablePagination table={table} />
     </div>
   )
 }

@@ -94,7 +94,7 @@ export function MenuItemsPage() {
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             {category}
           </h2>
-          <div className="rounded-xl border border-border">
+          <div className="edge-card rounded-xl bg-card">
             {categoryItems.map((item, i) => (
               <div
                 key={item.id}

@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import { motion } from 'motion/react'
 import { Bell, Settings } from 'lucide-react'
 import { cn } from 'cn'
 import { BusinessSwitcher } from '@/components/layout/business-switcher'
@@ -19,20 +20,27 @@ function NavItemLink({
   end?: boolean
 }) {
   return (
-    <NavLink
-      to={to}
-      end={end}
-      className={({ isActive }) =>
-        cn(
-          'flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
-          isActive
-            ? 'bg-sidebar-primary text-sidebar-primary-foreground'
-            : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground',
-        )
-      }
-    >
-      <Icon className="size-4 shrink-0" />
-      {!collapsed && <span className="truncate">{label}</span>}
+    <NavLink to={to} end={end} className="relative block">
+      {({ isActive }) => (
+        <span
+          className={cn(
+            'relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
+            isActive
+              ? 'text-sidebar-primary-foreground'
+              : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground',
+          )}
+        >
+          {isActive && (
+            <motion.span
+              layoutId="sidebar-active-pill"
+              className="absolute inset-0 rounded-lg bg-sidebar-primary"
+              transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+            />
+          )}
+          <Icon className="relative z-10 size-4 shrink-0" />
+          {!collapsed && <span className="relative z-10 truncate">{label}</span>}
+        </span>
+      )}
     </NavLink>
   )
 }

@@ -16,6 +16,7 @@ import {
   type CustomerInput,
 } from '@/features/customers/customers-queries'
 import { CustomerFormDialog } from '@/features/customers/customer-form-dialog'
+import { MembershipRenewalCard } from '@/features/customers/membership-renewal-card'
 import { PlaceholderPage } from '@/components/placeholder-page'
 
 export function CustomerProfilePage() {
@@ -104,6 +105,12 @@ export function CustomerProfilePage() {
               </CardContent>
             </Card>
           </div>
+
+          {currentBusiness && (
+            <div className="mt-4">
+              <MembershipRenewalCard customer={customer} businessType={currentBusiness.business_type} />
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="contact" className="mt-4">

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
@@ -21,6 +21,10 @@ import { useCustomerLabel } from '@/features/customers/use-customer-label'
 import { useProducts } from '@/features/products/products-queries'
 import { useMenuItems } from '@/features/restaurant/menu-queries'
 import { useRestaurantTables } from '@/features/restaurant/tables-queries'
+import { useMembershipPlans } from '@/features/gym/gym-queries'
+import { useServices } from '@/features/salon/salon-queries'
+import { useCourses } from '@/features/coaching/coaching-queries'
+import { getTieredUnitPrice, useAllPriceTiers } from '@/features/wholesale/wholesale-queries'
 import { useCreateOrder, type OrderLineItemInput } from '@/features/orders/orders-queries'
 import { getErrorMessage } from '@/lib/get-error-message'
 import type { OrderType } from '@/types/database'
@@ -28,7 +32,7 @@ import type { OrderType } from '@/types/database'
 interface LineItem {
   key: string
   catalogId: string
-  kind: 'product' | 'menuItem'
+  kind: 'product' | 'menuItem' | 'membershipPlan' | 'service' | 'course'
   name: string
   unitPrice: number
   stock: number | null
@@ -44,14 +48,24 @@ export function NewOrderPage() {
   const [searchParams] = useSearchParams()
   const { currentBusiness } = useBusiness()
   const isRestaurant = currentBusiness?.business_type === 'restaurant'
+  const isGym = currentBusiness?.business_type === 'gym'
+  const isSalon = currentBusiness?.business_type === 'salon'
+  const isServiceBusiness = currentBusiness?.business_type === 'service'
+  const sellsServices = isSalon || isServiceBusiness
+  const isCoaching = currentBusiness?.business_type === 'coaching'
+  const isWholesale = currentBusiness?.business_type === 'wholesale'
   const customerLabel = useCustomerLabel()
   const { data: customers } = useCustomers(currentBusiness?.id, false)
   const { data: products } = useProducts(currentBusiness?.id, false)
   const { data: menuItems } = useMenuItems(currentBusiness?.id, false)
   const { data: tables } = useRestaurantTables(currentBusiness?.id)
+  const { data: membershipPlans } = useMembershipPlans(currentBusiness?.id, false)
+  const { data: services } = useServices(currentBusiness?.id, false)
+  const { data: courses } = useCourses(currentBusiness?.id, false)
+  const { data: priceTiers } = useAllPriceTiers(isWholesale ? currentBusiness?.id : undefined)
   const createOrder = useCreateOrder(currentBusiness?.id ?? '')
 
-  const [customerId, setCustomerId] = useState<string>('none')
+  const [customerId, setCustomerId] = useState<string>(searchParams.get('customerId') ?? 'none')
   const [orderType, setOrderType] = useState<OrderType>(
     isRestaurant ? (searchParams.get('tableId') ? 'dine_in' : 'takeaway') : 'retail',
   )
@@ -68,6 +82,15 @@ export function NewOrderPage() {
     (m) => m.is_available && !items.some((i) => i.catalogId === m.id),
   )
   const availableProducts = (products ?? []).filter((p) => !items.some((i) => i.catalogId === p.id))
+  const availableMembershipPlans = (membershipPlans ?? []).filter(
+    (p) => p.is_active && !items.some((i) => i.catalogId === p.id),
+  )
+  const availableServices = (services ?? []).filter(
+    (s) => s.is_active && !items.some((i) => i.catalogId === s.id),
+  )
+  const availableCourses = (courses ?? []).filter(
+    (c) => c.is_active && !items.some((i) => i.catalogId === c.id),
+  )
 
   function addItem() {
     if (isRestaurant) {
@@ -77,9 +100,33 @@ export function NewOrderPage() {
         ...prev,
         { key: item.id, catalogId: item.id, kind: 'menuItem', name: item.name, unitPrice: item.price, stock: null, quantity: 1 },
       ])
+    } else if (isGym) {
+      const plan = (membershipPlans ?? []).find((p) => p.id === selectedCatalogId)
+      if (!plan) return
+      setItems((prev) => [
+        ...prev,
+        { key: plan.id, catalogId: plan.id, kind: 'membershipPlan', name: plan.name, unitPrice: plan.price, stock: null, quantity: 1 },
+      ])
+    } else if (sellsServices) {
+      const service = (services ?? []).find((s) => s.id === selectedCatalogId)
+      if (!service) return
+      setItems((prev) => [
+        ...prev,
+        { key: service.id, catalogId: service.id, kind: 'service', name: service.name, unitPrice: service.price, stock: null, quantity: 1 },
+      ])
+    } else if (isCoaching) {
+      const course = (courses ?? []).find((c) => c.id === selectedCatalogId)
+      if (!course) return
+      setItems((prev) => [
+        ...prev,
+        { key: course.id, catalogId: course.id, kind: 'course', name: course.name, unitPrice: course.price, stock: null, quantity: 1 },
+      ])
     } else {
       const product = (products ?? []).find((p) => p.id === selectedCatalogId)
       if (!product) return
+      const unitPrice = isWholesale
+        ? getTieredUnitPrice(priceTiers ?? [], product.id, 1, product.selling_price)
+        : product.selling_price
       setItems((prev) => [
         ...prev,
         {
@@ -87,7 +134,7 @@ export function NewOrderPage() {
           catalogId: product.id,
           kind: 'product',
           name: product.name,
-          unitPrice: product.selling_price,
+          unitPrice,
           stock: product.stock_quantity,
           quantity: 1,
         },
@@ -97,12 +144,46 @@ export function NewOrderPage() {
   }
 
   function updateQuantity(key: string, quantity: number) {
-    setItems((prev) => prev.map((i) => (i.key === key ? { ...i, quantity } : i)))
+    setItems((prev) =>
+      prev.map((i) => {
+        if (i.key !== key) return i
+        if (isWholesale && i.kind === 'product') {
+          const product = (products ?? []).find((p) => p.id === i.catalogId)
+          const unitPrice = product
+            ? getTieredUnitPrice(priceTiers ?? [], i.catalogId, quantity, product.selling_price)
+            : i.unitPrice
+          return { ...i, quantity, unitPrice }
+        }
+        return { ...i, quantity }
+      }),
+    )
   }
 
   function removeItem(key: string) {
     setItems((prev) => prev.filter((i) => i.key !== key))
   }
+
+  const prefillServiceId = searchParams.get('serviceId')
+  useEffect(() => {
+    if (!prefillServiceId || !sellsServices) return
+    setItems((prev) => {
+      if (prev.some((i) => i.catalogId === prefillServiceId)) return prev
+      const service = (services ?? []).find((s) => s.id === prefillServiceId)
+      if (!service) return prev
+      return [
+        ...prev,
+        {
+          key: service.id,
+          catalogId: service.id,
+          kind: 'service' as const,
+          name: service.name,
+          unitPrice: service.price,
+          stock: null,
+          quantity: 1,
+        },
+      ]
+    })
+  }, [prefillServiceId, sellsServices, services])
 
   const subtotal = useMemo(
     () => items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0),
@@ -123,13 +204,23 @@ export function NewOrderPage() {
       setError(`Not enough stock for ${overStock.name} (have ${overStock.stock})`)
       return
     }
+    if (items.some((i) => i.kind === 'membershipPlan') && customerId === 'none') {
+      setError(`Select a ${customerLabel.replace(/s$/, '').toLowerCase()} to assign this membership to`)
+      return
+    }
+    if (items.some((i) => i.kind === 'course') && customerId === 'none') {
+      setError(`Select a ${customerLabel.replace(/s$/, '').toLowerCase()} to enroll in this course`)
+      return
+    }
     setIsSubmitting(true)
     try {
-      const lineItems: OrderLineItemInput[] = items.map((i) =>
-        i.kind === 'menuItem'
-          ? { menuItemId: i.catalogId, quantity: i.quantity }
-          : { productId: i.catalogId, quantity: i.quantity },
-      )
+      const lineItems: OrderLineItemInput[] = items.map((i) => {
+        if (i.kind === 'menuItem') return { menuItemId: i.catalogId, quantity: i.quantity }
+        if (i.kind === 'membershipPlan') return { membershipPlanId: i.catalogId, quantity: i.quantity }
+        if (i.kind === 'service') return { serviceId: i.catalogId, quantity: i.quantity }
+        if (i.kind === 'course') return { courseId: i.catalogId, quantity: i.quantity }
+        return { productId: i.catalogId, quantity: i.quantity }
+      })
       const order = await createOrder.mutateAsync({
         customerId: customerId === 'none' ? null : customerId,
         items: lineItems,
@@ -231,20 +322,54 @@ export function NewOrderPage() {
           <div className="flex gap-2">
             <Select value={selectedCatalogId} onValueChange={setSelectedCatalogId}>
               <SelectTrigger className="flex-1">
-                <SelectValue placeholder={isRestaurant ? 'Select a menu item…' : 'Select a product…'} />
+                <SelectValue
+                  placeholder={
+                    isRestaurant
+                      ? 'Select a menu item…'
+                      : isGym
+                        ? 'Select a membership plan…'
+                        : sellsServices
+                          ? 'Select a service…'
+                          : isCoaching
+                            ? 'Select a course…'
+                            : 'Select a product…'
+                  }
+                />
               </SelectTrigger>
               <SelectContent>
-                {isRestaurant
-                  ? availableMenuItems.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.name} — {formatMoney(m.price)}
-                      </SelectItem>
-                    ))
-                  : availableProducts.map((p) => (
-                      <SelectItem key={p.id} value={p.id} disabled={p.stock_quantity <= 0}>
-                        {p.name} — {formatMoney(p.selling_price)} ({p.stock_quantity} in stock)
-                      </SelectItem>
-                    ))}
+                {isRestaurant &&
+                  availableMenuItems.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.name} — {formatMoney(m.price)}
+                    </SelectItem>
+                  ))}
+                {isGym &&
+                  availableMembershipPlans.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name} — {formatMoney(p.price)} ({p.duration_days} days)
+                    </SelectItem>
+                  ))}
+                {sellsServices &&
+                  availableServices.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name} — {formatMoney(s.price)} ({s.duration_minutes} min)
+                    </SelectItem>
+                  ))}
+                {isCoaching &&
+                  availableCourses.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name} — {formatMoney(c.price)} ({c.duration_days} days)
+                    </SelectItem>
+                  ))}
+                {!isRestaurant &&
+                  !isGym &&
+                  !sellsServices &&
+                  !isCoaching &&
+                  availableProducts.map((p) => (
+                    <SelectItem key={p.id} value={p.id} disabled={p.stock_quantity <= 0}>
+                      {p.name} — {formatMoney(p.selling_price)} ({p.stock_quantity} in stock)
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
             <Button type="button" variant="outline" onClick={addItem} disabled={!selectedCatalogId}>

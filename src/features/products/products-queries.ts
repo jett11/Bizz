@@ -96,6 +96,22 @@ export function useSetProductArchived(businessId: string) {
   })
 }
 
+export function useBulkSetProductArchived(businessId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ ids, archived }: { ids: string[]; archived: boolean }) => {
+      const { error } = await supabase
+        .from('products')
+        .update({ archived_at: archived ? new Date().toISOString() : null })
+        .in('id', ids)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['products', businessId] })
+    },
+  })
+}
+
 export function useAdjustStock(businessId: string) {
   const queryClient = useQueryClient()
   return useMutation({

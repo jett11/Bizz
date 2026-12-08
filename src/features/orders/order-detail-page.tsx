@@ -9,6 +9,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useBusiness } from '@/providers/business-provider'
 import { useOrder, useUpdateOrderStatus } from '@/features/orders/orders-queries'
+import { useCustomer } from '@/features/customers/customers-queries'
+import { UpiPayCard } from '@/components/payments/upi-pay-card'
+import { WhatsAppButton } from '@/components/payments/whatsapp-button'
 import type { OrderPaymentStatus, OrderStatus } from '@/types/database'
 
 function formatMoney(n: number) {
@@ -23,6 +26,7 @@ export function OrderDetailPage() {
 
   const { data, isLoading } = useOrder(id)
   const updateStatus = useUpdateOrderStatus(currentBusiness?.id ?? '')
+  const { data: customer } = useCustomer(data?.order.customer_id ?? undefined)
 
   if (isLoading) {
     return (
@@ -34,6 +38,29 @@ export function OrderDetailPage() {
   }
   if (!data) return null
   const { order, items } = data
+
+  const isDue = order.payment_status === 'unpaid' || order.payment_status === 'partial'
+  const billMessage = [
+    `*${currentBusiness?.name}*`,
+    `Order ${order.order_number}`,
+    '',
+    ...items.map((i) => `${i.quantity} x ${i.product_name} - ${formatMoney(i.line_total)}`),
+    '',
+    `*Total: ${formatMoney(order.total)}*`,
+    isDue ? `Payment status: ${order.payment_status}` : null,
+    isDue && currentBusiness?.upi_vpa
+      ? `Pay via UPI to ${currentBusiness.upi_vpa} and we'll mark this settled.`
+      : null,
+  ]
+    .filter(Boolean)
+    .join('\n')
+
+  const reminderMessage = [
+    `Hi${customer ? ` ${customer.name}` : ''}, this is a reminder that ${formatMoney(order.total)} is pending for order ${order.order_number} from *${currentBusiness?.name}*.`,
+    currentBusiness?.upi_vpa ? `You can pay via UPI to ${currentBusiness.upi_vpa}.` : null,
+  ]
+    .filter(Boolean)
+    .join('\n')
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -55,7 +82,13 @@ export function OrderDetailPage() {
             {format(new Date(order.created_at), 'd MMM yyyy, h:mm a')}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <WhatsAppButton
+            phone={customer?.phone}
+            message={billMessage}
+            label="Share bill"
+            variant="outline"
+          />
           <Select
             value={order.status}
             disabled={!canManage}
@@ -139,6 +172,21 @@ export function OrderDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      {order.payment_status !== 'paid' && order.payment_status !== 'refunded' && currentBusiness && (
+        <UpiPayCard
+          vpa={currentBusiness.upi_vpa}
+          payeeName={currentBusiness.name}
+          amount={order.total}
+          note={`Payment for ${order.order_number}`}
+          reference={order.order_number}
+          canManage={canManage}
+        />
+      )}
+
+      {isDue && customer && (
+        <WhatsAppButton phone={customer.phone} message={reminderMessage} label="Send payment reminder" variant="outline" />
+      )}
 
       {order.notes && (
         <Card>

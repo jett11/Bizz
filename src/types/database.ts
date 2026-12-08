@@ -38,6 +38,7 @@ export interface Business {
   timezone: string
   operating_hours: OperatingHours
   is_active: boolean
+  upi_vpa: string | null
   created_at: string
   updated_at: string
 }
@@ -167,11 +168,167 @@ export interface OrderItem {
   order_id: string
   product_id: string | null
   menu_item_id: string | null
+  membership_plan_id: string | null
+  service_id: string | null
+  course_id: string | null
   product_name: string
   unit_price: number
   quantity: number
   line_total: number
   created_at: string
+}
+
+export interface MembershipPlan {
+  id: string
+  business_id: string
+  name: string
+  description: string | null
+  duration_days: number
+  price: number
+  is_active: boolean
+  archived_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type MembershipStatusValue = 'active' | 'cancelled'
+
+export interface CustomerMembership {
+  id: string
+  business_id: string
+  customer_id: string
+  membership_plan_id: string | null
+  plan_name: string
+  starts_on: string
+  ends_on: string
+  status: MembershipStatusValue
+  order_id: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface AttendanceLog {
+  id: string
+  business_id: string
+  customer_id: string
+  checked_in_at: string
+  checked_in_by: string | null
+  created_at: string
+}
+
+export interface Service {
+  id: string
+  business_id: string
+  name: string
+  description: string | null
+  duration_minutes: number
+  price: number
+  is_active: boolean
+  archived_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type AppointmentStatus = 'scheduled' | 'completed' | 'cancelled' | 'no_show'
+
+export interface Appointment {
+  id: string
+  business_id: string
+  customer_id: string
+  service_id: string | null
+  staff_id: string | null
+  starts_at: string
+  ends_at: string
+  status: AppointmentStatus
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface Course {
+  id: string
+  business_id: string
+  name: string
+  description: string | null
+  batch_name: string | null
+  duration_days: number
+  price: number
+  is_active: boolean
+  archived_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type EnrollmentStatusValue = 'active' | 'cancelled'
+
+export interface StudentEnrollment {
+  id: string
+  business_id: string
+  customer_id: string
+  course_id: string | null
+  course_name: string
+  starts_on: string
+  ends_on: string
+  status: EnrollmentStatusValue
+  order_id: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ProductPriceTier {
+  id: string
+  business_id: string
+  product_id: string
+  min_quantity: number
+  unit_price: number
+  created_at: string
+}
+
+export interface Supplier {
+  id: string
+  business_id: string
+  name: string
+  contact_name: string | null
+  phone: string | null
+  email: string | null
+  address: string | null
+  credit_terms_days: number
+  notes: string | null
+  archived_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type RestockPaymentStatus = 'unpaid' | 'partial' | 'paid'
+
+export interface StockRestock {
+  id: string
+  business_id: string
+  supplier_id: string | null
+  product_id: string
+  quantity: number
+  cost_price: number
+  total_cost: number
+  payment_status: RestockPaymentStatus
+  notes: string | null
+  created_by: string | null
+  created_at: string
+}
+
+export type ServiceJobStatus = 'enquiry' | 'quoted' | 'scheduled' | 'in_progress' | 'completed' | 'cancelled'
+
+export interface ServiceJob {
+  id: string
+  business_id: string
+  customer_id: string
+  service_id: string | null
+  title: string
+  description: string | null
+  status: ServiceJobStatus
+  quoted_amount: number | null
+  scheduled_at: string | null
+  created_at: string
+  updated_at: string
 }
 
 export interface Expense {

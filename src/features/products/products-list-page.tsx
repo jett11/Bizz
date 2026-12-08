@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   type ColumnDef,
-  flexRender,
+  type RowSelectionState,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -14,15 +14,6 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,10 +21,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  DataTable,
+  DataTableBulkBar,
+  DataTablePagination,
+  DataTableViewOptions,
+  createSelectionColumn,
+} from '@/components/data-table/data-table'
 import { useBusiness } from '@/providers/business-provider'
 import { useModuleLabel } from '@/hooks/use-module-label'
 import {
   useAdjustStock,
+  useBulkSetProductArchived,
   useCreateProduct,
   useProducts,
   useSetProductArchived,
@@ -42,6 +41,7 @@ import {
 } from '@/features/products/products-queries'
 import { ProductFormDialog } from '@/features/products/product-form-dialog'
 import { AdjustStockDialog } from '@/features/products/adjust-stock-dialog'
+import { PriceTiersDialog } from '@/features/wholesale/price-tiers-dialog'
 import type { Product } from '@/types/database'
 
 function formatMoney(n: number) {
@@ -52,18 +52,22 @@ export function ProductsListPage() {
   const { currentBusiness, currentRole } = useBusiness()
   const label = useModuleLabel('products', 'Products')
   const canManage = currentRole === 'owner' || currentRole === 'admin' || currentRole === 'manager'
+  const isWholesale = currentBusiness?.business_type === 'wholesale'
 
   const [globalFilter, setGlobalFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState<'active' | 'archived' | 'all'>('active')
   const [sorting, setSorting] = useState<SortingState>([])
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [adjusting, setAdjusting] = useState<Product | null>(null)
+  const [managingTiers, setManagingTiers] = useState<Product | null>(null)
 
   const { data: products, isLoading } = useProducts(currentBusiness?.id, statusFilter !== 'active')
   const createProduct = useCreateProduct(currentBusiness?.id ?? '')
   const updateProduct = useUpdateProduct(currentBusiness?.id ?? '', editing?.id ?? '')
   const setArchived = useSetProductArchived(currentBusiness?.id ?? '')
+  const bulkSetArchived = useBulkSetProductArchived(currentBusiness?.id ?? '')
   const adjustStock = useAdjustStock(currentBusiness?.id ?? '')
 
   const rows = useMemo(() => {
@@ -77,6 +81,7 @@ export function ProductsListPage() {
 
   const columns = useMemo<ColumnDef<Product>[]>(
     () => [
+      createSelectionColumn<Product>(),
       {
         accessorKey: 'name',
         header: ({ column }) => (
@@ -98,21 +103,25 @@ export function ProductsListPage() {
       {
         accessorKey: 'category',
         header: 'Category',
+        meta: { label: 'Category' },
         cell: ({ getValue }) => getValue<string | null>() || '—',
       },
       {
         accessorKey: 'cost_price',
         header: 'Cost',
+        meta: { label: 'Cost' },
         cell: ({ getValue }) => formatMoney(getValue<number>()),
       },
       {
         accessorKey: 'selling_price',
         header: 'Price',
+        meta: { label: 'Price' },
         cell: ({ getValue }) => formatMoney(getValue<number>()),
       },
       {
         id: 'margin',
         header: 'Margin',
+        meta: { label: 'Margin' },
         cell: ({ row }) => {
           const { cost_price, selling_price } = row.original
           if (selling_price <= 0) return '—'
@@ -122,6 +131,7 @@ export function ProductsListPage() {
       },
       {
         accessorKey: 'stock_quantity',
+        meta: { label: 'Stock' },
         header: ({ column }) => (
           <Button
             variant="ghost"
@@ -175,6 +185,11 @@ export function ProductsListPage() {
                   <DropdownMenuItem onSelect={() => setAdjusting(row.original)}>
                     Adjust stock
                   </DropdownMenuItem>
+                  {isWholesale && (
+                    <DropdownMenuItem onSelect={() => setManagingTiers(row.original)}>
+                      Manage pricing tiers
+                    </DropdownMenuItem>
+                  )}
                 </>
               )}
               <DropdownMenuItem
@@ -196,21 +211,39 @@ export function ProductsListPage() {
         ),
       },
     ],
-    [canManage, setArchived],
+    [canManage, isWholesale, setArchived],
   )
 
   const table = useReactTable({
     data: rows,
     columns,
-    state: { sorting, globalFilter },
+    state: { sorting, globalFilter, rowSelection },
     onSortingChange: setSorting,
     onGlobalFilterChange: setGlobalFilter,
+    onRowSelectionChange: setRowSelection,
+    enableRowSelection: true,
+    getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     initialState: { pagination: { pageSize: 10 } },
   })
+
+  const selectedIds = Object.keys(rowSelection)
+
+  function bulkArchive(archived: boolean) {
+    bulkSetArchived.mutate(
+      { ids: selectedIds, archived },
+      {
+        onSuccess: () => {
+          toast.success(archived ? `${selectedIds.length} archived` : `${selectedIds.length} restored`)
+          setRowSelection({})
+        },
+        onError: (err) => toast.error(err.message),
+      },
+    )
+  }
 
   async function handleCreate(values: ProductInput & { stock_quantity: number }) {
     await createProduct.mutateAsync(values)
@@ -272,79 +305,35 @@ export function ProductsListPage() {
             <SelectItem value="all">All</SelectItem>
           </SelectContent>
         </Select>
-      </div>
-
-      <div className="rounded-xl border border-border">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((hg) => (
-              <TableRow key={hg.id}>
-                {hg.headers.map((h) => (
-                  <TableHead key={h.id}>
-                    {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {isLoading &&
-              Array.from({ length: 5 }).map((_, i) => (
-                <TableRow key={i}>
-                  <TableCell colSpan={columns.length}>
-                    <Skeleton className="h-6 w-full" />
-                  </TableCell>
-                </TableRow>
-              ))}
-            {!isLoading && table.getRowModel().rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-40 text-center text-muted-foreground">
-                  <div className="flex flex-col items-center gap-2">
-                    <Boxes className="size-8 text-muted-foreground/50" />
-                    No products yet.
-                  </div>
-                </TableCell>
-              </TableRow>
-            )}
-            {!isLoading &&
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-          </TableBody>
-        </Table>
-      </div>
-
-      {table.getPageCount() > 1 && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-            >
-              Next
-            </Button>
-          </div>
+        <div className="ml-auto">
+          <DataTableViewOptions table={table} />
         </div>
-      )}
+      </div>
+
+      <DataTableBulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
+        {statusFilter === 'archived' ? (
+          <Button variant="outline" size="sm" onClick={() => bulkArchive(false)}>
+            Restore
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" onClick={() => bulkArchive(true)}>
+            Archive
+          </Button>
+        )}
+      </DataTableBulkBar>
+
+      <DataTable
+        table={table}
+        isLoading={isLoading}
+        emptyState={
+          <div className="flex flex-col items-center gap-2">
+            <Boxes className="size-8 text-muted-foreground/50" />
+            No products yet.
+          </div>
+        }
+      />
+
+      <DataTablePagination table={table} />
 
       <ProductFormDialog
         open={dialogOpen}
@@ -358,6 +347,14 @@ export function ProductsListPage() {
         product={adjusting}
         onSubmit={handleAdjust}
       />
+      {isWholesale && (
+        <PriceTiersDialog
+          open={!!managingTiers}
+          onOpenChange={(open) => !open && setManagingTiers(null)}
+          product={managingTiers}
+          businessId={currentBusiness?.id ?? ''}
+        />
+      )}
     </div>
   )
 }

@@ -8,6 +8,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useBusiness } from '@/providers/business-provider'
 import { useOrders, useUpdateOrderStatus } from '@/features/orders/orders-queries'
+import { useCustomers } from '@/features/customers/customers-queries'
+import { WhatsAppButton } from '@/components/payments/whatsapp-button'
 
 function formatMoney(n: number) {
   return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -20,6 +22,11 @@ export function BillingPage() {
 
   const { data: orders, isLoading } = useOrders(currentBusiness?.id)
   const updateStatus = useUpdateOrderStatus(currentBusiness?.id ?? '')
+  const { data: customers } = useCustomers(currentBusiness?.id, true)
+  const customerPhone = useMemo(
+    () => new Map((customers ?? []).map((c) => [c.id, c.phone])),
+    [customers],
+  )
 
   const unpaid = useMemo(
     () =>
@@ -71,6 +78,15 @@ export function BillingPage() {
                 {order.payment_status}
               </Badge>
               <p className="w-24 text-right font-medium">{formatMoney(order.total)}</p>
+              {order.customer_id && (
+                <WhatsAppButton
+                  phone={customerPhone.get(order.customer_id)}
+                  message={`Hi, this is a reminder that ${formatMoney(order.total)} is pending for order ${order.order_number}.`}
+                  label="Remind"
+                  size="sm"
+                  variant="ghost"
+                />
+              )}
               {canManage && (
                 <Button
                   size="sm"

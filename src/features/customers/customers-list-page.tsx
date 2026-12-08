@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   type ColumnDef,
-  flexRender,
+  type RowSelectionState,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -16,15 +16,6 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,9 +23,17 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  DataTable,
+  DataTableBulkBar,
+  DataTablePagination,
+  DataTableViewOptions,
+  createSelectionColumn,
+} from '@/components/data-table/data-table'
 import { useBusiness } from '@/providers/business-provider'
 import { useCustomerLabel } from '@/features/customers/use-customer-label'
 import {
+  useBulkSetCustomerArchived,
   useCreateCustomer,
   useCustomers,
   useSetCustomerArchived,
@@ -51,6 +50,7 @@ export function CustomersListPage() {
   const [globalFilter, setGlobalFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState<'active' | 'archived' | 'all'>('active')
   const [sorting, setSorting] = useState<SortingState>([])
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [dialogOpen, setDialogOpen] = useState(false)
 
   const { data: customers, isLoading } = useCustomers(
@@ -59,6 +59,7 @@ export function CustomersListPage() {
   )
   const createCustomer = useCreateCustomer(currentBusiness?.id ?? '')
   const setArchived = useSetCustomerArchived(currentBusiness?.id ?? '')
+  const bulkSetArchived = useBulkSetCustomerArchived(currentBusiness?.id ?? '')
 
   const rows = useMemo(() => {
     const list = customers ?? []
@@ -69,6 +70,7 @@ export function CustomersListPage() {
 
   const columns = useMemo<ColumnDef<Customer>[]>(
     () => [
+      createSelectionColumn<Customer>(),
       {
         accessorKey: 'name',
         header: ({ column }) => (
@@ -90,11 +92,22 @@ export function CustomersListPage() {
           </button>
         ),
       },
-      { accessorKey: 'phone', header: 'Phone', cell: ({ getValue }) => getValue<string>() || '—' },
-      { accessorKey: 'email', header: 'Email', cell: ({ getValue }) => getValue<string>() || '—' },
+      {
+        accessorKey: 'phone',
+        header: 'Phone',
+        meta: { label: 'Phone' },
+        cell: ({ getValue }) => getValue<string>() || '—',
+      },
+      {
+        accessorKey: 'email',
+        header: 'Email',
+        meta: { label: 'Email' },
+        cell: ({ getValue }) => getValue<string>() || '—',
+      },
       {
         accessorKey: 'customer_type',
         header: 'Type',
+        meta: { label: 'Type' },
         cell: ({ getValue }) => getValue<string>() || '—',
       },
       {
@@ -146,15 +159,33 @@ export function CustomersListPage() {
   const table = useReactTable({
     data: rows,
     columns,
-    state: { sorting, globalFilter },
+    state: { sorting, globalFilter, rowSelection },
     onSortingChange: setSorting,
     onGlobalFilterChange: setGlobalFilter,
+    onRowSelectionChange: setRowSelection,
+    enableRowSelection: true,
+    getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     initialState: { pagination: { pageSize: 10 } },
   })
+
+  const selectedIds = Object.keys(rowSelection)
+
+  function bulkArchive(archived: boolean) {
+    bulkSetArchived.mutate(
+      { ids: selectedIds, archived },
+      {
+        onSuccess: () => {
+          toast.success(archived ? `${selectedIds.length} archived` : `${selectedIds.length} restored`)
+          setRowSelection({})
+        },
+        onError: (err) => toast.error(err.message),
+      },
+    )
+  }
 
   function exportCsv() {
     const visibleRows = table.getFilteredRowModel().rows.map((r) => r.original)
@@ -221,76 +252,26 @@ export function CustomersListPage() {
             <SelectItem value="all">All</SelectItem>
           </SelectContent>
         </Select>
-      </div>
-
-      <div className="rounded-xl border border-border">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((hg) => (
-              <TableRow key={hg.id}>
-                {hg.headers.map((h) => (
-                  <TableHead key={h.id}>
-                    {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {isLoading &&
-              Array.from({ length: 5 }).map((_, i) => (
-                <TableRow key={i}>
-                  <TableCell colSpan={columns.length}>
-                    <Skeleton className="h-6 w-full" />
-                  </TableCell>
-                </TableRow>
-              ))}
-            {!isLoading && table.getRowModel().rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  No {label.toLowerCase()} yet.
-                </TableCell>
-              </TableRow>
-            )}
-            {!isLoading &&
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-          </TableBody>
-        </Table>
-      </div>
-
-      {table.getPageCount() > 1 && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-            >
-              Next
-            </Button>
-          </div>
+        <div className="ml-auto">
+          <DataTableViewOptions table={table} />
         </div>
-      )}
+      </div>
+
+      <DataTableBulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
+        {statusFilter === 'archived' ? (
+          <Button variant="outline" size="sm" onClick={() => bulkArchive(false)}>
+            Restore
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" onClick={() => bulkArchive(true)}>
+            Archive
+          </Button>
+        )}
+      </DataTableBulkBar>
+
+      <DataTable table={table} isLoading={isLoading} emptyState={`No ${label.toLowerCase()} yet.`} />
+
+      <DataTablePagination table={table} />
 
       <CustomerFormDialog
         open={dialogOpen}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   type ColumnDef,
-  flexRender,
+  type RowSelectionState,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -15,24 +15,23 @@ import { format } from 'date-fns'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  DataTable,
+  DataTableBulkBar,
+  DataTablePagination,
+  DataTableViewOptions,
+  createSelectionColumn,
+} from '@/components/data-table/data-table'
 import { useBusiness } from '@/providers/business-provider'
 import { useModuleLabel } from '@/hooks/use-module-label'
 import {
+  useBulkSetEmployeeStatus,
   useEmployees,
   useInviteEmployee,
   useSetEmployeeStatus,
@@ -49,6 +48,7 @@ export function EmployeesListPage() {
 
   const [globalFilter, setGlobalFilter] = useState('')
   const [sorting, setSorting] = useState<SortingState>([])
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<EmployeeRow | null>(null)
 
@@ -56,9 +56,13 @@ export function EmployeesListPage() {
   const inviteEmployee = useInviteEmployee(currentBusiness?.id ?? '')
   const updateEmployee = useUpdateEmployee(currentBusiness?.id ?? '', editing?.id ?? '')
   const setStatus = useSetEmployeeStatus(currentBusiness?.id ?? '')
+  const bulkSetStatus = useBulkSetEmployeeStatus(currentBusiness?.id ?? '')
 
   const columns = useMemo<ColumnDef<EmployeeRow>[]>(
     () => [
+      createSelectionColumn<EmployeeRow>({
+        isRowSelectable: (row) => canManage && row.role !== 'owner',
+      }),
       {
         id: 'name',
         header: ({ column }) => (
@@ -85,26 +89,31 @@ export function EmployeesListPage() {
       {
         accessorKey: 'phone',
         header: 'Phone',
+        meta: { label: 'Phone' },
         cell: ({ getValue }) => (getValue<string | null>() ?? '—'),
       },
       {
         accessorKey: 'department',
         header: 'Department',
+        meta: { label: 'Department' },
         cell: ({ getValue }) => (getValue<string | null>() ?? '—'),
       },
       {
         accessorKey: 'role',
         header: 'Role',
+        meta: { label: 'Role' },
         cell: ({ getValue }) => <span className="capitalize">{getValue<string>()}</span>,
       },
       {
         accessorKey: 'joining_date',
         header: 'Joined',
+        meta: { label: 'Joined' },
         cell: ({ getValue }) => format(new Date(getValue<string>()), 'd MMM yyyy'),
       },
       {
         accessorKey: 'status',
         header: 'Status',
+        meta: { label: 'Status' },
         cell: ({ getValue }) => {
           const status = getValue<string>()
           return (
@@ -168,15 +177,33 @@ export function EmployeesListPage() {
   const table = useReactTable({
     data: employees ?? [],
     columns,
-    state: { sorting, globalFilter },
+    state: { sorting, globalFilter, rowSelection },
     onSortingChange: setSorting,
     onGlobalFilterChange: setGlobalFilter,
+    onRowSelectionChange: setRowSelection,
+    enableRowSelection: true,
+    getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     initialState: { pagination: { pageSize: 10 } },
   })
+
+  const selectedIds = Object.keys(rowSelection)
+
+  function bulkSetEmployeeStatus(status: 'active' | 'suspended') {
+    bulkSetStatus.mutate(
+      { ids: selectedIds, status },
+      {
+        onSuccess: () => {
+          toast.success(status === 'active' ? `${selectedIds.length} activated` : `${selectedIds.length} suspended`)
+          setRowSelection({})
+        },
+        onError: (err) => toast.error(err.message),
+      },
+    )
+  }
 
   async function handleSubmit(values: EmployeeInput) {
     if (editing) {
@@ -209,58 +236,35 @@ export function EmployeesListPage() {
         )}
       </div>
 
-      <div className="relative w-full max-w-xs">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder={`Search ${label.toLowerCase()}…`}
-          className="pl-8"
-          value={globalFilter}
-          onChange={(e) => setGlobalFilter(e.target.value)}
-        />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full max-w-xs">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder={`Search ${label.toLowerCase()}…`}
+            className="pl-8"
+            value={globalFilter}
+            onChange={(e) => setGlobalFilter(e.target.value)}
+          />
+        </div>
+        <div className="ml-auto">
+          <DataTableViewOptions table={table} />
+        </div>
       </div>
 
-      <div className="rounded-xl border border-border">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((hg) => (
-              <TableRow key={hg.id}>
-                {hg.headers.map((h) => (
-                  <TableHead key={h.id}>
-                    {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {isLoading &&
-              Array.from({ length: 4 }).map((_, i) => (
-                <TableRow key={i}>
-                  <TableCell colSpan={columns.length}>
-                    <Skeleton className="h-6 w-full" />
-                  </TableCell>
-                </TableRow>
-              ))}
-            {!isLoading && table.getRowModel().rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  No {label.toLowerCase()} yet.
-                </TableCell>
-              </TableRow>
-            )}
-            {!isLoading &&
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-          </TableBody>
-        </Table>
-      </div>
+      {canManage && (
+        <DataTableBulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
+          <Button variant="outline" size="sm" onClick={() => bulkSetEmployeeStatus('active')}>
+            Activate
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => bulkSetEmployeeStatus('suspended')}>
+            Suspend
+          </Button>
+        </DataTableBulkBar>
+      )}
+
+      <DataTable table={table} isLoading={isLoading} emptyState={`No ${label.toLowerCase()} yet.`} />
+
+      <DataTablePagination table={table} />
 
       <EmployeeFormDialog
         open={dialogOpen}

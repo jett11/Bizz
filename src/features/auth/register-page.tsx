@@ -58,7 +58,7 @@ export function RegisterPage() {
   if (awaitingConfirmation) {
     return (
       <AuthLayout title="Check your email" subtitle="You're almost there">
-        <div className="rounded-lg border border-border bg-muted/40 p-4">
+        <div className="edge-card rounded-lg bg-muted/40 p-4">
           <MailCheck className="size-6 text-primary" />
           <p className="mt-3 text-sm text-foreground">
             We've sent a confirmation link to <span className="font-medium">{awaitingConfirmation}</span>.
@@ -122,7 +122,18 @@ export function RegisterPage() {
           {isSubmitting ? 'Creating account…' : 'Create account'}
         </Button>
       </form>
-      <p className="mt-6 text-sm text-muted-foreground">
+      <p className="mt-4 text-xs text-muted-foreground">
+        By creating an account you agree to our{' '}
+        <Link to="/terms" className="underline hover:text-foreground">
+          Terms
+        </Link>{' '}
+        and{' '}
+        <Link to="/privacy" className="underline hover:text-foreground">
+          Privacy Policy
+        </Link>
+        .
+      </p>
+      <p className="mt-4 text-sm text-muted-foreground">
         Already have an account?{' '}
         <Link to="/login" className="font-medium text-primary hover:underline">
           Sign in
