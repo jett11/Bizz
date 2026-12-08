@@ -98,7 +98,9 @@ export function InvoicePage() {
               <span>{formatMoney(order.subtotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Discount</span>
+              <span className="text-muted-foreground">
+                Discount{order.discount_reason ? ` (${order.discount_reason})` : ''}
+              </span>
               <span>-{formatMoney(order.discount)}</span>
             </div>
             <div className="flex justify-between">

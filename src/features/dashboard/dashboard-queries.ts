@@ -251,6 +251,23 @@ export function useDashboardAlerts(businessId: string | undefined, businessType:
         })
       }
 
+      if (businessType === 'coaching') {
+        const { count: overdueFeeCount, error: feesError } = await supabase
+          .from('enrollment_fees')
+          .select('id', { count: 'exact', head: true })
+          .eq('business_id', businessId!)
+          .eq('status', 'pending')
+          .lt('due_date', today)
+        if (feesError) throw feesError
+        if ((overdueFeeCount ?? 0) > 0) {
+          alerts.push({
+            tone: 'destructive',
+            message: `${overdueFeeCount} overdue fee payment${overdueFeeCount === 1 ? '' : 's'}`,
+            link: '/app/courses',
+          })
+        }
+      }
+
       if (businessType === 'gym' || businessType === 'coaching') {
         const table = businessType === 'gym' ? 'customer_memberships' : 'student_enrollments'
         const { count, error } = await supabase

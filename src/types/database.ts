@@ -159,6 +159,7 @@ export interface Order {
   payment_status: OrderPaymentStatus
   subtotal: number
   discount: number
+  discount_reason: string | null
   tax: number
   total: number
   notes: string | null
@@ -333,6 +334,45 @@ export interface ServiceJob {
   status: ServiceJobStatus
   quoted_amount: number | null
   scheduled_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CourseFeeItem {
+  id: string
+  business_id: string
+  course_id: string
+  label: string
+  amount: number
+  due_days_after_start: number
+  sort_order: number
+  created_at: string
+}
+
+export type EnrollmentFeeStatus = 'pending' | 'paid'
+
+export interface EnrollmentFee {
+  id: string
+  business_id: string
+  enrollment_id: string
+  label: string
+  amount: number
+  due_date: string
+  status: EnrollmentFeeStatus
+  paid_at: string | null
+  created_at: string
+}
+
+export type ClassAttendanceStatus = 'present' | 'absent' | 'late'
+
+export interface ClassAttendance {
+  id: string
+  business_id: string
+  course_id: string
+  customer_id: string
+  session_date: string
+  status: ClassAttendanceStatus
+  marked_by: string | null
   created_at: string
   updated_at: string
 }

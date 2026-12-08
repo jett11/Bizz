@@ -63,6 +63,7 @@ export interface CreateOrderInput {
   customerId: string | null
   items: OrderLineItemInput[]
   discount: number
+  discountReason?: string
   tax: number
   notes: string
   orderType?: OrderType
@@ -92,7 +93,18 @@ export function useCreateOrder(businessId: string) {
         })
         .single()
       if (error) throw error
-      return toNumbers(data as Record<string, unknown>)
+      const order = toNumbers(data as Record<string, unknown>)
+
+      if (input.discountReason?.trim()) {
+        const { error: reasonError } = await supabase
+          .from('orders')
+          .update({ discount_reason: input.discountReason.trim() })
+          .eq('id', order.id)
+        if (reasonError) throw reasonError
+        order.discount_reason = input.discountReason.trim()
+      }
+
+      return order
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['orders', businessId] })

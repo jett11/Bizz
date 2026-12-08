@@ -73,6 +73,7 @@ export function NewOrderPage() {
   const [items, setItems] = useState<LineItem[]>([])
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>('')
   const [discount, setDiscount] = useState('0')
+  const [discountReason, setDiscountReason] = useState('')
   const [tax, setTax] = useState('0')
   const [notes, setNotes] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -225,6 +226,7 @@ export function NewOrderPage() {
         customerId: customerId === 'none' ? null : customerId,
         items: lineItems,
         discount: discountNum,
+        discountReason,
         tax: taxNum,
         notes,
         orderType,
@@ -426,6 +428,17 @@ export function NewOrderPage() {
               <Input id="tax" type="number" step="0.01" value={tax} onChange={(e) => setTax(e.target.value)} />
             </div>
           </div>
+          {discountNum > 0 && (
+            <div className="space-y-2">
+              <Label htmlFor="discount-reason">Discount reason (optional)</Label>
+              <Input
+                id="discount-reason"
+                placeholder="e.g. sibling discount, merit scholarship"
+                value={discountReason}
+                onChange={(e) => setDiscountReason(e.target.value)}
+              />
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="notes">Notes</Label>
             <Textarea id="notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />

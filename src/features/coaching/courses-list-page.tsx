@@ -38,6 +38,7 @@ import {
   type CourseInput,
 } from '@/features/coaching/coaching-queries'
 import { CourseFormDialog } from '@/features/coaching/course-form-dialog'
+import { FeeStructureDialog } from '@/features/coaching/fee-structure-dialog'
 import type { Course } from '@/types/database'
 
 function formatMoney(n: number) {
@@ -54,6 +55,7 @@ export function CoursesListPage() {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Course | null>(null)
+  const [feeStructureFor, setFeeStructureFor] = useState<Course | null>(null)
 
   const { data: courses, isLoading } = useCourses(currentBusiness?.id, statusFilter !== 'active')
   const createCourse = useCreateCourse(currentBusiness?.id ?? '')
@@ -149,6 +151,9 @@ export function CoursesListPage() {
                   }}
                 >
                   Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setFeeStructureFor(row.original)}>
+                  Fee structure
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() =>
@@ -290,6 +295,12 @@ export function CoursesListPage() {
         onOpenChange={setDialogOpen}
         course={editing}
         onSubmit={editing ? handleUpdate : handleCreate}
+      />
+      <FeeStructureDialog
+        open={!!feeStructureFor}
+        onOpenChange={(open) => !open && setFeeStructureFor(null)}
+        course={feeStructureFor}
+        businessId={currentBusiness?.id ?? ''}
       />
     </div>
   )

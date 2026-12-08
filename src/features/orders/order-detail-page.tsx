@@ -172,7 +172,7 @@ export function OrderDetailPage() {
               <span>{formatMoney(order.subtotal)}</span>
             </div>
             <div className="flex justify-between text-muted-foreground">
-              <span>Discount</span>
+              <span>Discount{order.discount_reason ? ` (${order.discount_reason})` : ''}</span>
               <span>-{formatMoney(order.discount)}</span>
             </div>
             <div className="flex justify-between text-muted-foreground">

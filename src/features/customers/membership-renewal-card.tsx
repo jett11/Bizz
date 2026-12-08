@@ -1,15 +1,20 @@
 import { format } from 'date-fns'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { WhatsAppButton } from '@/components/payments/whatsapp-button'
 import { useAssignTrainer, useCustomerMemberships } from '@/features/gym/gym-queries'
-import { useStudentEnrollments } from '@/features/coaching/coaching-queries'
+import { useEnrollmentFees, useMarkFeePaid, useStudentEnrollments } from '@/features/coaching/coaching-queries'
 import { useEmployees } from '@/features/employees/employees-queries'
 import { useBusiness } from '@/providers/business-provider'
 import { getSubscriptionState } from '@/lib/subscription-status'
 import type { BusinessType, Customer, CustomerMembership, StudentEnrollment } from '@/types/database'
+
+function formatMoney(n: number) {
+  return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
 
 export function MembershipRenewalCard({
   customer,
@@ -62,9 +67,46 @@ function GymMembershipCard({ customer }: { customer: Customer }) {
 }
 
 function CoachingEnrollmentCard({ customer }: { customer: Customer }) {
+  const { currentBusiness, currentRole } = useBusiness()
+  const canManage = currentRole === 'owner' || currentRole === 'admin' || currentRole === 'manager'
   const { data } = useStudentEnrollments(customer.id)
+  const enrollment = data?.[0] ?? null
+  const { data: fees } = useEnrollmentFees(enrollment?.id)
+  const markFeePaid = useMarkFeePaid(currentBusiness?.id ?? '')
+
   return (
-    <RenewalCard title="Enrollment" customer={customer} subscription={data?.[0] ?? null} planLabel={data?.[0]?.course_name} />
+    <RenewalCard title="Enrollment" customer={customer} subscription={enrollment} planLabel={enrollment?.course_name}>
+      {fees && fees.length > 0 && (
+        <div className="space-y-1.5 border-t border-border pt-3">
+          <Label className="text-xs text-muted-foreground">Fee schedule</Label>
+          {fees.map((fee) => (
+            <div key={fee.id} className="flex items-center justify-between text-sm">
+              <div>
+                <p>{fee.label}</p>
+                <p className="text-xs text-muted-foreground">
+                  Due {format(new Date(fee.due_date), 'd MMM yyyy')}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-medium">{formatMoney(fee.amount)}</span>
+                {canManage ? (
+                  <Button
+                    size="sm"
+                    variant={fee.status === 'paid' ? 'secondary' : 'outline'}
+                    className="h-7 text-xs"
+                    onClick={() => markFeePaid.mutate({ id: fee.id, paid: fee.status !== 'paid' })}
+                  >
+                    {fee.status === 'paid' ? 'Paid' : 'Mark paid'}
+                  </Button>
+                ) : (
+                  <Badge variant={fee.status === 'paid' ? 'secondary' : 'destructive'}>{fee.status}</Badge>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </RenewalCard>
   )
 }
 
