@@ -31,6 +31,7 @@ const schema = z.object({
   guardian_name: z.string(),
   guardian_phone: z.string(),
   guardian_email: z.string().email('Enter a valid email').or(z.literal('')),
+  roll_number: z.string(),
   creditLimitText: z.string(),
 })
 type FormValues = z.infer<typeof schema>
@@ -87,6 +88,7 @@ export function CustomerFormDialog({
       guardian_name: customer?.guardian_name ?? '',
       guardian_phone: customer?.guardian_phone ?? '',
       guardian_email: customer?.guardian_email ?? '',
+      roll_number: customer?.roll_number ?? '',
       creditLimitText: customer?.credit_limit != null ? String(customer.credit_limit) : '',
     })
     setError(null)
@@ -150,6 +152,12 @@ export function CustomerFormDialog({
             <Label htmlFor="c-notes">Notes</Label>
             <Textarea id="c-notes" rows={2} {...register('notes')} />
           </div>
+          {isCoaching && (
+            <div className="space-y-2">
+              <Label htmlFor="c-roll-number">Roll number</Label>
+              <Input id="c-roll-number" placeholder="e.g. 10-A-23" {...register('roll_number')} />
+            </div>
+          )}
           {isCoaching && (
             <div className="space-y-2 rounded-lg border border-border p-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">

@@ -13,6 +13,7 @@ export interface CustomerInput {
   guardian_name: string
   guardian_phone: string
   guardian_email: string
+  roll_number: string
   credit_limit: number | null
 }
 
@@ -28,6 +29,7 @@ function toRow(input: CustomerInput) {
     guardian_name: input.guardian_name || null,
     guardian_phone: input.guardian_phone || null,
     guardian_email: input.guardian_email || null,
+    roll_number: input.roll_number || null,
     credit_limit: input.credit_limit,
   }
 }

@@ -72,6 +72,7 @@ export function CustomerProfilePage() {
             </div>
             <p className="text-sm text-muted-foreground">
               {customer.customer_type || label.replace(/s$/, '')}
+              {customer.roll_number && ` · Roll no. ${customer.roll_number}`}
             </p>
           </div>
         </div>

@@ -88,6 +88,7 @@ export interface Customer {
   guardian_name: string | null
   guardian_phone: string | null
   guardian_email: string | null
+  roll_number: string | null
   credit_limit: number | null
   archived_at: string | null
   created_at: string
