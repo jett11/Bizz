@@ -38,7 +38,7 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   ]
   const current = allItems.find((i) => i.path === location.pathname)
     ?? allItems.find((i) => i.path !== '/app' && location.pathname.startsWith(i.path + '/'))
-    ?? { label: 'Bizloom' }
+    ?? { label: 'Trelvyn' }
 
   const initials = (profile?.full_name ?? user?.email ?? '?').slice(0, 2).toUpperCase()
 
@@ -49,7 +49,7 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
       </Button>
 
       <nav className="hidden text-sm text-muted-foreground sm:block">
-        <span>Bizloom</span>
+        <span>Trelvyn</span>
         <span className="mx-1.5">/</span>
         <span className="font-medium text-foreground">{current.label}</span>
       </nav>

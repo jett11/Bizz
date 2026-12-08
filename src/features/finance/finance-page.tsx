@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { MoreHorizontal } from 'lucide-react'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useBusiness } from '@/providers/business-provider'
 import {
   useCreateExpense,
@@ -22,6 +23,9 @@ import {
   type ExpenseInput,
 } from '@/features/finance/finance-queries'
 import { ExpenseFormDialog } from '@/features/finance/expense-form-dialog'
+import { CashbookTab } from '@/features/finance/cashbook-tab'
+import { ReceivablesTab } from '@/features/finance/receivables-tab'
+import { ProfitLossTab } from '@/features/finance/profit-loss-tab'
 import type { Expense } from '@/types/database'
 
 function formatMoney(n: number) {
@@ -72,6 +76,14 @@ export function FinancePage() {
         )}
       </div>
 
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="cashbook">Cashbook</TabsTrigger>
+          <TabsTrigger value="receivables">Receivables</TabsTrigger>
+          <TabsTrigger value="pnl">Profit &amp; Loss</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview" className="space-y-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {summaryLoading ? (
           <>
@@ -153,6 +165,18 @@ export function FinancePage() {
           ))}
         </CardContent>
       </Card>
+        </TabsContent>
+
+        <TabsContent value="cashbook">
+          <CashbookTab />
+        </TabsContent>
+        <TabsContent value="receivables">
+          <ReceivablesTab />
+        </TabsContent>
+        <TabsContent value="pnl">
+          <ProfitLossTab />
+        </TabsContent>
+      </Tabs>
 
       <ExpenseFormDialog
         open={dialogOpen}

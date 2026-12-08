@@ -41,7 +41,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Welcome back" subtitle="Sign in to your Bizloom workspace">
+    <AuthLayout title="Welcome back" subtitle="Sign in to your Trelvyn workspace">
       <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         {serverError && (
           <Alert variant="destructive">

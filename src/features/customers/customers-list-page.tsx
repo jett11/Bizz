@@ -49,6 +49,7 @@ export function CustomersListPage() {
 
   const [globalFilter, setGlobalFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState<'active' | 'archived' | 'all'>('active')
+  const [tagFilter, setTagFilter] = useState<string>('all')
   const [sorting, setSorting] = useState<SortingState>([])
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -61,12 +62,18 @@ export function CustomersListPage() {
   const setArchived = useSetCustomerArchived(currentBusiness?.id ?? '')
   const bulkSetArchived = useBulkSetCustomerArchived(currentBusiness?.id ?? '')
 
+  const allTags = useMemo(
+    () => Array.from(new Set((customers ?? []).flatMap((c) => c.tags))).sort(),
+    [customers],
+  )
+
   const rows = useMemo(() => {
-    const list = customers ?? []
-    if (statusFilter === 'active') return list.filter((c) => !c.archived_at)
-    if (statusFilter === 'archived') return list.filter((c) => !!c.archived_at)
+    let list = customers ?? []
+    if (statusFilter === 'active') list = list.filter((c) => !c.archived_at)
+    else if (statusFilter === 'archived') list = list.filter((c) => !!c.archived_at)
+    if (tagFilter !== 'all') list = list.filter((c) => c.tags.includes(tagFilter))
     return list
-  }, [customers, statusFilter])
+  }, [customers, statusFilter, tagFilter])
 
   const columns = useMemo<ColumnDef<Customer>[]>(
     () => [
@@ -109,6 +116,24 @@ export function CustomersListPage() {
         header: 'Type',
         meta: { label: 'Type' },
         cell: ({ getValue }) => getValue<string>() || '—',
+      },
+      {
+        accessorKey: 'tags',
+        header: 'Tags',
+        meta: { label: 'Tags' },
+        cell: ({ getValue }) => {
+          const tags = getValue<string[]>()
+          if (!tags || tags.length === 0) return '—'
+          return (
+            <div className="flex flex-wrap gap-1">
+              {tags.map((t) => (
+                <Badge key={t} variant="outline">
+                  {t}
+                </Badge>
+              ))}
+            </div>
+          )
+        },
       },
       {
         id: 'status',
@@ -195,6 +220,7 @@ export function CustomersListPage() {
         Phone: c.phone ?? '',
         Email: c.email ?? '',
         Type: c.customer_type ?? '',
+        Tags: c.tags.join('; '),
         Address: c.address ?? '',
         Status: c.archived_at ? 'Archived' : 'Active',
       })),
@@ -252,6 +278,21 @@ export function CustomersListPage() {
             <SelectItem value="all">All</SelectItem>
           </SelectContent>
         </Select>
+        {allTags.length > 0 && (
+          <Select value={tagFilter} onValueChange={setTagFilter}>
+            <SelectTrigger className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All tags</SelectItem>
+              {allTags.map((tag) => (
+                <SelectItem key={tag} value={tag}>
+                  {tag}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <div className="ml-auto">
           <DataTableViewOptions table={table} />
         </div>

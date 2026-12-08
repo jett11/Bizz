@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { getErrorMessage } from '@/lib/get-error-message'
+import { useBusiness } from '@/providers/business-provider'
 import type { EmployeeInput, EmployeeRow } from '@/features/employees/employees-queries'
 
 const schema = z.object({
@@ -23,6 +24,7 @@ const schema = z.object({
   role: z.enum(['admin', 'manager', 'staff']),
   department: z.string(),
   phone: z.string(),
+  commissionRateText: z.string(),
 })
 
 export function EmployeeFormDialog({
@@ -36,8 +38,10 @@ export function EmployeeFormDialog({
   onOpenChange: (open: boolean) => void
   employee?: EmployeeRow | null
   label: string
-  onSubmit: (values: EmployeeInput) => Promise<unknown>
+  onSubmit: (values: EmployeeInput & { commission_rate?: number }) => Promise<unknown>
 }) {
+  const { currentBusiness } = useBusiness()
+  const showCommission = currentBusiness?.business_type === 'salon' || currentBusiness?.business_type === 'service'
   const [error, setError] = useState<string | null>(null)
   const {
     register,
@@ -46,7 +50,7 @@ export function EmployeeFormDialog({
     watch,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<EmployeeInput>({ resolver: zodResolver(schema) })
+  } = useForm<EmployeeInput & { commissionRateText: string }>({ resolver: zodResolver(schema) })
 
   useEffect(() => {
     if (!open) return
@@ -55,14 +59,19 @@ export function EmployeeFormDialog({
       role: (employee?.role as EmployeeInput['role']) ?? 'staff',
       department: employee?.department ?? '',
       phone: employee?.phone ?? '',
+      commissionRateText: employee?.commission_rate ? String(employee.commission_rate) : '',
     })
     setError(null)
   }, [open, employee, reset])
 
-  async function submit(values: EmployeeInput) {
+  async function submit(values: EmployeeInput & { commissionRateText: string }) {
     setError(null)
     try {
-      await onSubmit(values)
+      const { commissionRateText, ...rest } = values
+      await onSubmit({
+        ...rest,
+        ...(employee ? { commission_rate: commissionRateText.trim() === '' ? 0 : Number(commissionRateText) } : {}),
+      })
       onOpenChange(false)
     } catch (err) {
       setError(getErrorMessage(err))
@@ -117,6 +126,15 @@ export function EmployeeFormDialog({
             <Label htmlFor="e-phone">Phone</Label>
             <Input id="e-phone" {...register('phone')} />
           </div>
+          {showCommission && employee && (
+            <div className="space-y-2">
+              <Label htmlFor="e-commission">Commission rate (%)</Label>
+              <Input id="e-commission" type="number" step="0.01" min="0" max="100" {...register('commissionRateText')} />
+              <p className="text-xs text-muted-foreground">
+                Applied to completed appointments to calculate their earnings.
+              </p>
+            </div>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? 'Saving…' : employee ? 'Save changes' : 'Send invite'}

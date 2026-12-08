@@ -18,8 +18,10 @@ import { ProductsListPage } from '@/features/products/products-list-page'
 import { OrdersListPage } from '@/features/orders/orders-list-page'
 import { NewOrderPage } from '@/features/orders/new-order-page'
 import { OrderDetailPage } from '@/features/orders/order-detail-page'
+import { InvoicePage } from '@/features/orders/invoice-page'
 import { FinancePage } from '@/features/finance/finance-page'
 import { ReportsPage } from '@/features/reports/reports-page'
+import { TasksListPage } from '@/features/tasks/tasks-list-page'
 import { NotificationsPage } from '@/features/notifications/notifications-page'
 import { MenuItemsPage } from '@/features/restaurant/menu-items-page'
 import { TablesPage } from '@/features/restaurant/tables-page'
@@ -31,6 +33,8 @@ import { AppointmentsPage } from '@/features/salon/appointments-page'
 import { CoursesListPage } from '@/features/coaching/courses-list-page'
 import { SuppliersListPage } from '@/features/wholesale/suppliers-list-page'
 import { JobsBoardPage } from '@/features/service/jobs-board-page'
+import { QuotationsListPage } from '@/features/quotations/quotations-list-page'
+import { LeadsListPage } from '@/features/leads/leads-list-page'
 import { PlaceholderPage } from '@/components/placeholder-page'
 import { MODULE_ROUTES } from '@/components/layout/nav-config'
 
@@ -48,6 +52,7 @@ function App() {
         <Route path="/onboarding" element={<OnboardingWizard />} />
 
         <Route element={<RequireBusiness />}>
+          <Route path="/app/sales/:id/invoice" element={<InvoicePage />} />
           <Route path="/app" element={<AppShell />}>
             <Route index element={<DashboardPage />} />
             <Route path="settings" element={<SettingsPage />} />
@@ -61,6 +66,8 @@ function App() {
             <Route path="sales/:id" element={<OrderDetailPage />} />
             <Route path="finance" element={<FinancePage />} />
             <Route path="reports" element={<ReportsPage />} />
+            <Route path="tasks" element={<TasksListPage />} />
+            <Route path="leads" element={<LeadsListPage />} />
             <Route path="menu" element={<MenuItemsPage />} />
             <Route path="tables" element={<TablesPage />} />
             <Route path="billing" element={<BillingPage />} />
@@ -73,6 +80,7 @@ function App() {
             <Route path="suppliers" element={<SuppliersListPage />} />
             <Route path="catalogue" element={<ServicesListPage />} />
             <Route path="jobs" element={<JobsBoardPage />} />
+            <Route path="quotations" element={<QuotationsListPage />} />
             {Object.entries(MODULE_ROUTES)
               .filter(
                 ([key]) =>
@@ -83,6 +91,8 @@ function App() {
                     'sales_orders',
                     'finance',
                     'reports',
+                    'tasks',
+                    'leads',
                     'menu',
                     'tables_orders',
                     'billing',
@@ -95,6 +105,7 @@ function App() {
                     'suppliers_inventory',
                     'service_catalogue',
                     'jobs',
+                    'quotations',
                   ].includes(key),
               )
               .map(([key, { path }]) => (

@@ -145,6 +145,23 @@ export function useCustomerMemberships(customerId: string | undefined) {
   })
 }
 
+export function useAssignTrainer(businessId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ membershipId, trainerId }: { membershipId: string; trainerId: string | null }) => {
+      const { error } = await supabase
+        .from('customer_memberships')
+        .update({ trainer_id: trainerId })
+        .eq('id', membershipId)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['gym-members', businessId] })
+      void queryClient.invalidateQueries({ queryKey: ['customer-memberships'] })
+    },
+  })
+}
+
 export function useCancelMembership(businessId: string) {
   const queryClient = useQueryClient()
   return useMutation({

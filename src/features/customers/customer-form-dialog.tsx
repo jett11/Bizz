@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { getErrorMessage } from '@/lib/get-error-message'
+import { useBusiness } from '@/providers/business-provider'
 import type { Customer } from '@/types/database'
 import type { CustomerInput } from '@/features/customers/customers-queries'
 
@@ -26,7 +27,28 @@ const schema = z.object({
   customer_type: z.string(),
   address: z.string(),
   notes: z.string(),
+  tagsText: z.string(),
+  guardian_name: z.string(),
+  guardian_phone: z.string(),
+  guardian_email: z.string().email('Enter a valid email').or(z.literal('')),
+  creditLimitText: z.string(),
 })
+type FormValues = z.infer<typeof schema>
+
+function tagsToText(tags: string[]) {
+  return tags.join(', ')
+}
+
+function textToTags(text: string): string[] {
+  return Array.from(
+    new Set(
+      text
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+    ),
+  )
+}
 
 export function CustomerFormDialog({
   open,
@@ -41,13 +63,16 @@ export function CustomerFormDialog({
   label: string
   onSubmit: (values: CustomerInput) => Promise<unknown>
 }) {
+  const { currentBusiness } = useBusiness()
+  const isCoaching = currentBusiness?.business_type === 'coaching'
+  const isWholesale = currentBusiness?.business_type === 'wholesale'
   const [error, setError] = useState<string | null>(null)
   const {
     register,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<CustomerInput>({ resolver: zodResolver(schema) })
+  } = useForm<FormValues>({ resolver: zodResolver(schema) })
 
   useEffect(() => {
     if (!open) return
@@ -58,14 +83,24 @@ export function CustomerFormDialog({
       customer_type: customer?.customer_type ?? '',
       address: customer?.address ?? '',
       notes: customer?.notes ?? '',
+      tagsText: tagsToText(customer?.tags ?? []),
+      guardian_name: customer?.guardian_name ?? '',
+      guardian_phone: customer?.guardian_phone ?? '',
+      guardian_email: customer?.guardian_email ?? '',
+      creditLimitText: customer?.credit_limit != null ? String(customer.credit_limit) : '',
     })
     setError(null)
   }, [open, customer, reset])
 
-  async function submit(values: CustomerInput) {
+  async function submit(values: FormValues) {
     setError(null)
     try {
-      await onSubmit(values)
+      const { tagsText, creditLimitText, ...rest } = values
+      await onSubmit({
+        ...rest,
+        tags: textToTags(tagsText),
+        credit_limit: creditLimitText.trim() === '' ? null : Number(creditLimitText),
+      })
       onOpenChange(false)
     } catch (err) {
       setError(getErrorMessage(err))
@@ -114,6 +149,41 @@ export function CustomerFormDialog({
           <div className="space-y-2">
             <Label htmlFor="c-notes">Notes</Label>
             <Textarea id="c-notes" rows={2} {...register('notes')} />
+          </div>
+          {isCoaching && (
+            <div className="space-y-2 rounded-lg border border-border p-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Parent / guardian
+              </p>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="c-guardian-name">Name</Label>
+                  <Input id="c-guardian-name" {...register('guardian_name')} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="c-guardian-phone">Phone</Label>
+                  <Input id="c-guardian-phone" {...register('guardian_phone')} />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="c-guardian-email">Email</Label>
+                <Input id="c-guardian-email" type="email" {...register('guardian_email')} />
+                {errors.guardian_email && (
+                  <p className="text-sm text-destructive">{errors.guardian_email.message}</p>
+                )}
+              </div>
+            </div>
+          )}
+          {isWholesale && (
+            <div className="space-y-2">
+              <Label htmlFor="c-credit-limit">Credit limit</Label>
+              <Input id="c-credit-limit" type="number" step="0.01" placeholder="No limit" {...register('creditLimitText')} />
+            </div>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="c-tags">Tags</Label>
+            <Input id="c-tags" placeholder="e.g. VIP, Wholesale, Lead" {...register('tagsText')} />
+            <p className="text-xs text-muted-foreground">Comma-separated — use these to filter and segment later.</p>
           </div>
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>

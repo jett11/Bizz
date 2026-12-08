@@ -40,6 +40,7 @@ import {
   type EmployeeRow,
 } from '@/features/employees/employees-queries'
 import { EmployeeFormDialog } from '@/features/employees/employee-form-dialog'
+import { EmployeePermissionsDialog } from '@/features/employees/employee-permissions-dialog'
 
 export function EmployeesListPage() {
   const { currentBusiness, currentRole } = useBusiness()
@@ -51,6 +52,7 @@ export function EmployeesListPage() {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<EmployeeRow | null>(null)
+  const [permissionsFor, setPermissionsFor] = useState<EmployeeRow | null>(null)
 
   const { data: employees, isLoading } = useEmployees(currentBusiness?.id)
   const inviteEmployee = useInviteEmployee(currentBusiness?.id ?? '')
@@ -143,6 +145,9 @@ export function EmployeesListPage() {
                   }}
                 >
                   Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setPermissionsFor(row.original)}>
+                  Module access
                 </DropdownMenuItem>
                 {row.original.status !== 'invited' && (
                   <DropdownMenuItem
@@ -272,6 +277,11 @@ export function EmployeesListPage() {
         employee={editing}
         label={label}
         onSubmit={handleSubmit}
+      />
+      <EmployeePermissionsDialog
+        open={!!permissionsFor}
+        onOpenChange={(open) => !open && setPermissionsFor(null)}
+        employee={permissionsFor}
       />
     </div>
   )

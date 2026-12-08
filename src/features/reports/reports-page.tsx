@@ -16,6 +16,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useBusiness } from '@/providers/business-provider'
 import { useReportsData, type ReportRange } from '@/features/reports/reports-queries'
+import { useStaffCommissions } from '@/features/salon/salon-queries'
+import { subDays } from 'date-fns'
 
 function formatMoney(n: number) {
   return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
@@ -33,6 +35,18 @@ export function ReportsPage() {
   const { currentBusiness } = useBusiness()
   const [range, setRange] = useState<ReportRange>('30d')
   const { data, isLoading } = useReportsData(currentBusiness?.id, range)
+
+  const showCommissions = currentBusiness?.business_type === 'salon' || currentBusiness?.business_type === 'service'
+  const commissionFromDate =
+    range === 'all'
+      ? null
+      : range === 'year'
+        ? new Date(new Date().getFullYear(), 0, 1).toISOString()
+        : subDays(new Date(), range === '7d' ? 7 : range === '30d' ? 30 : 90).toISOString()
+  const { data: commissions, isLoading: commissionsLoading } = useStaffCommissions(
+    showCommissions ? currentBusiness?.id : undefined,
+    commissionFromDate,
+  )
 
   return (
     <div className="space-y-6">
@@ -193,6 +207,33 @@ export function ReportsPage() {
           )}
         </CardContent>
       </Card>
+
+      {showCommissions && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Staff commissions</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {commissionsLoading && <Skeleton className="h-20 w-full" />}
+            {!commissionsLoading && (commissions ?? []).length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No completed appointments with an assigned staff member in this range yet.
+              </p>
+            )}
+            {(commissions ?? []).map((c) => (
+              <div key={c.staff_id} className="flex items-center justify-between border-b border-border-subtle py-2 text-sm last:border-0">
+                <div>
+                  <p className="font-medium">{c.staff_name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {c.completedAppointments} completed · {c.commission_rate}% rate
+                  </p>
+                </div>
+                <p className="font-semibold">{formatMoney(c.commissionEarned)}</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

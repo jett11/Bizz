@@ -9,6 +9,11 @@ export interface CustomerInput {
   customer_type: string
   address: string
   notes: string
+  tags: string[]
+  guardian_name: string
+  guardian_phone: string
+  guardian_email: string
+  credit_limit: number | null
 }
 
 function toRow(input: CustomerInput) {
@@ -19,6 +24,11 @@ function toRow(input: CustomerInput) {
     customer_type: input.customer_type || null,
     address: input.address || null,
     notes: input.notes || null,
+    tags: input.tags,
+    guardian_name: input.guardian_name || null,
+    guardian_phone: input.guardian_phone || null,
+    guardian_email: input.guardian_email || null,
+    credit_limit: input.credit_limit,
   }
 }
 

@@ -176,7 +176,7 @@ export function SettingsPage() {
       <Card className="border-destructive/30">
         <CardHeader>
           <CardTitle className="text-base">Danger zone</CardTitle>
-          <CardDescription>Permanently delete your Bizloom account.</CardDescription>
+          <CardDescription>Permanently delete your Trelvyn account.</CardDescription>
         </CardHeader>
         <CardContent>
           <DeleteAccountDialog ownedBusinessCount={ownedBusinessCount} />

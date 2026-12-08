@@ -75,7 +75,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout title="Create your account" subtitle="Start managing your business on Bizloom">
+    <AuthLayout title="Create your account" subtitle="Start managing your business on Trelvyn">
       <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         {serverError && (
           <Alert variant="destructive">

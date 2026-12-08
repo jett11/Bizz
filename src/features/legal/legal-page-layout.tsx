@@ -19,7 +19,7 @@ export function LegalPageLayout({
             <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Workflow className="size-4" />
             </div>
-            <span className="font-semibold tracking-tight">Bizloom</span>
+            <span className="font-semibold tracking-tight">Trelvyn</span>
           </Link>
         </div>
       </header>

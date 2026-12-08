@@ -7,8 +7,11 @@ import {
   CalendarClock,
   ClipboardList,
   Dumbbell,
+  FileText,
   LayoutDashboard,
+  ListChecks,
   Megaphone,
+  UserPlus,
   Package,
   Receipt,
   ShoppingCart,
@@ -29,6 +32,7 @@ export const MODULE_ROUTES: Record<string, { path: string; icon: LucideIcon }> =
   finance: { path: '/app/finance', icon: Wallet },
   marketing: { path: '/app/marketing', icon: Megaphone },
   reports: { path: '/app/reports', icon: BarChart3 },
+  tasks: { path: '/app/tasks', icon: ListChecks },
   products: { path: '/app/products', icon: Package },
   sales_orders: { path: '/app/sales', icon: ShoppingCart },
   memberships: { path: '/app/memberships', icon: BadgeCheck },
@@ -44,8 +48,10 @@ export const MODULE_ROUTES: Record<string, { path: string; icon: LucideIcon }> =
   suppliers_inventory: { path: '/app/suppliers', icon: Truck },
   service_catalogue: { path: '/app/catalogue', icon: Wrench },
   jobs: { path: '/app/jobs', icon: ClipboardList },
+  quotations: { path: '/app/quotations', icon: FileText },
+  leads: { path: '/app/leads', icon: UserPlus },
 }
 
 export const OVERVIEW_NAV_ITEM = { label: 'Overview', path: '/app', icon: LayoutDashboard }
 
-export const SHARED_MODULE_KEYS = ['customers', 'employees', 'finance', 'marketing', 'reports']
+export const SHARED_MODULE_KEYS = ['customers', 'employees', 'finance', 'marketing', 'reports', 'tasks', 'leads']

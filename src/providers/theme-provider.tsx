@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 type Theme = 'dark' | 'light'
 
-const STORAGE_KEY = 'bizloom:theme'
+const STORAGE_KEY = 'trelvyn:theme'
 
 interface ThemeContextValue {
   theme: Theme

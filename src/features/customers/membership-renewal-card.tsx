@@ -1,9 +1,13 @@
 import { format } from 'date-fns'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { WhatsAppButton } from '@/components/payments/whatsapp-button'
-import { useCustomerMemberships } from '@/features/gym/gym-queries'
+import { useAssignTrainer, useCustomerMemberships } from '@/features/gym/gym-queries'
 import { useStudentEnrollments } from '@/features/coaching/coaching-queries'
+import { useEmployees } from '@/features/employees/employees-queries'
+import { useBusiness } from '@/providers/business-provider'
 import { getSubscriptionState } from '@/lib/subscription-status'
 import type { BusinessType, Customer, CustomerMembership, StudentEnrollment } from '@/types/database'
 
@@ -20,9 +24,40 @@ export function MembershipRenewalCard({
 }
 
 function GymMembershipCard({ customer }: { customer: Customer }) {
+  const { currentBusiness, currentRole } = useBusiness()
+  const canManage = currentRole === 'owner' || currentRole === 'admin' || currentRole === 'manager'
   const { data } = useCustomerMemberships(customer.id)
+  const { data: employees } = useEmployees(currentBusiness?.id)
+  const assignTrainer = useAssignTrainer(currentBusiness?.id ?? '')
+  const membership = data?.[0] ?? null
+  const trainers = (employees ?? []).filter((e) => e.status === 'active' && e.profile)
+
   return (
-    <RenewalCard title="Membership" customer={customer} subscription={data?.[0] ?? null} planLabel={data?.[0]?.plan_name} />
+    <RenewalCard title="Membership" customer={customer} subscription={membership} planLabel={membership?.plan_name}>
+      {membership && canManage && trainers.length > 0 && (
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Assigned trainer</Label>
+          <Select
+            value={membership.trainer_id ?? 'none'}
+            onValueChange={(v) =>
+              assignTrainer.mutate({ membershipId: membership.id, trainerId: v === 'none' ? null : v })
+            }
+          >
+            <SelectTrigger className="h-8 text-sm">
+              <SelectValue placeholder="Unassigned" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Unassigned</SelectItem>
+              {trainers.map((t) => (
+                <SelectItem key={t.id} value={t.id}>
+                  {t.profile?.full_name ?? t.profile?.email}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    </RenewalCard>
   )
 }
 
@@ -38,11 +73,13 @@ function RenewalCard({
   customer,
   subscription,
   planLabel,
+  children,
 }: {
   title: string
   customer: Customer
   subscription: (CustomerMembership | StudentEnrollment) | null
   planLabel: string | undefined
+  children?: React.ReactNode
 }) {
   if (!subscription) {
     return (
@@ -88,6 +125,7 @@ function RenewalCard({
             }. Renew soon to keep your access active!`}
           />
         )}
+        {children}
       </CardContent>
     </Card>
   )

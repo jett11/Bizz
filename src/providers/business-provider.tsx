@@ -4,15 +4,22 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/providers/auth-provider'
 import type { Business, MembershipRole } from '@/types/database'
 
+export interface ModulePermissions {
+  /** Explicit per-module visibility overrides for manager/staff roles. Missing key = visible (default-open). */
+  modules?: Record<string, boolean>
+}
+
 export interface MyBusiness {
   business: Business
   role: MembershipRole
+  permissions: ModulePermissions
 }
 
 interface BusinessContextValue {
   businesses: MyBusiness[]
   currentBusiness: Business | null
   currentRole: MembershipRole | null
+  currentPermissions: ModulePermissions
   isLoading: boolean
   switchBusiness: (businessId: string) => void
   refetch: () => Promise<unknown>
@@ -21,7 +28,7 @@ interface BusinessContextValue {
 const BusinessContext = createContext<BusinessContextValue | null>(null)
 
 function storageKey(userId: string) {
-  return `bizloom:current-business:${userId}`
+  return `trelvyn:current-business:${userId}`
 }
 
 export function BusinessProvider({ children }: { children: ReactNode }) {
@@ -35,7 +42,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     queryFn: async (): Promise<MyBusiness[]> => {
       const { data: memberships, error: membershipsError } = await supabase
         .from('business_memberships')
-        .select('business_id, role')
+        .select('business_id, role, permissions')
         .eq('user_id', user!.id)
         .eq('status', 'active')
       if (membershipsError) throw membershipsError
@@ -54,7 +61,9 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
       return memberships
         .map((m) => {
           const business = businessById.get(m.business_id)
-          return business ? { business, role: m.role } : null
+          return business
+            ? { business, role: m.role, permissions: (m.permissions as ModulePermissions) ?? {} }
+            : null
         })
         .filter((b): b is MyBusiness => b !== null)
     },
@@ -87,6 +96,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     businesses,
     currentBusiness: current?.business ?? null,
     currentRole: current?.role ?? null,
+    currentPermissions: current?.permissions ?? {},
     isLoading,
     switchBusiness,
     refetch: async () => {

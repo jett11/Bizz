@@ -1,18 +1,22 @@
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { format } from 'date-fns'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, FileText, Plus, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { StatusBadge, paymentStatusTone } from '@/components/ui/status-badge'
 import { useBusiness } from '@/providers/business-provider'
 import { useOrder, useUpdateOrderStatus } from '@/features/orders/orders-queries'
 import { useCustomer } from '@/features/customers/customers-queries'
 import { UpiPayCard } from '@/components/payments/upi-pay-card'
 import { WhatsAppButton } from '@/components/payments/whatsapp-button'
-import type { OrderPaymentStatus, OrderStatus } from '@/types/database'
+import { RecordPaymentDialog } from '@/features/finance/record-payment-dialog'
+import { useOrderPayments, useRecordPayment, useVoidPayment } from '@/features/finance/payments-queries'
+import type { OrderStatus } from '@/types/database'
 
 function formatMoney(n: number) {
   return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -27,6 +31,10 @@ export function OrderDetailPage() {
   const { data, isLoading } = useOrder(id)
   const updateStatus = useUpdateOrderStatus(currentBusiness?.id ?? '')
   const { data: customer } = useCustomer(data?.order.customer_id ?? undefined)
+  const { data: payments } = useOrderPayments(id)
+  const recordPayment = useRecordPayment(currentBusiness?.id ?? '')
+  const voidPayment = useVoidPayment(currentBusiness?.id ?? '', id ?? '')
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
 
   if (isLoading) {
     return (
@@ -40,6 +48,8 @@ export function OrderDetailPage() {
   const { order, items } = data
 
   const isDue = order.payment_status === 'unpaid' || order.payment_status === 'partial'
+  const totalPaid = (payments ?? []).reduce((s, p) => s + p.amount, 0)
+  const remaining = Math.max(0, order.total - totalPaid)
   const billMessage = [
     `*${currentBusiness?.name}*`,
     `Order ${order.order_number}`,
@@ -83,6 +93,9 @@ export function OrderDetailPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => navigate(`/app/sales/${order.id}/invoice`)}>
+            <FileText className="size-4" /> Invoice
+          </Button>
           <WhatsAppButton
             phone={customer?.phone}
             message={billMessage}
@@ -112,27 +125,28 @@ export function OrderDetailPage() {
               )}
             </SelectContent>
           </Select>
-          <Select
-            value={order.payment_status}
-            disabled={!canManage}
-            onValueChange={(v) =>
-              updateStatus.mutate(
-                { id: order.id, paymentStatus: v as OrderPaymentStatus },
-                { onSuccess: () => toast.success('Payment status updated'), onError: (e) => toast.error(e.message) },
-              )
-            }
-          >
-            <SelectTrigger className="w-32 capitalize">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {['unpaid', 'partial', 'paid', 'refunded'].map((s) => (
-                <SelectItem key={s} value={s} className="capitalize">
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <StatusBadge tone={paymentStatusTone(order.payment_status)} className="h-9 px-3">
+            {order.payment_status}
+          </StatusBadge>
+          {canManage && order.payment_status !== 'paid' && order.payment_status !== 'refunded' && (
+            <Button size="sm" onClick={() => setPaymentDialogOpen(true)}>
+              <Plus className="size-4" /> Record payment
+            </Button>
+          )}
+          {canManage && (order.payment_status === 'paid' || order.payment_status === 'partial') && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                updateStatus.mutate(
+                  { id: order.id, paymentStatus: 'refunded' },
+                  { onSuccess: () => toast.success('Marked as refunded'), onError: (e) => toast.error(e.message) },
+                )
+              }
+            >
+              Mark refunded
+            </Button>
+          )}
         </div>
       </div>
 
@@ -173,11 +187,57 @@ export function OrderDetailPage() {
         </CardContent>
       </Card>
 
-      {order.payment_status !== 'paid' && order.payment_status !== 'refunded' && currentBusiness && (
+      {(payments ?? []).length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Payment history</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {(payments ?? []).map((p) => (
+              <div key={p.id} className="flex items-center justify-between text-sm">
+                <div>
+                  <p className="font-medium capitalize">
+                    {p.method.replace('_', ' ')}
+                    {p.reference && <span className="font-normal text-muted-foreground"> · {p.reference}</span>}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {format(new Date(p.received_at), 'd MMM yyyy, h:mm a')}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <p className="font-medium">{formatMoney(p.amount)}</p>
+                  {canManage && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7"
+                      title="Void this payment"
+                      onClick={() =>
+                        voidPayment.mutate(p.id, {
+                          onSuccess: () => toast.success('Payment voided'),
+                          onError: (e) => toast.error(e.message),
+                        })
+                      }
+                    >
+                      <Undo2 className="size-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+            <div className="flex justify-between border-t border-border pt-2 text-sm font-medium">
+              <span>Remaining due</span>
+              <span>{formatMoney(remaining)}</span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {remaining > 0 && order.payment_status !== 'refunded' && currentBusiness && (
         <UpiPayCard
           vpa={currentBusiness.upi_vpa}
           payeeName={currentBusiness.name}
-          amount={order.total}
+          amount={remaining}
           note={`Payment for ${order.order_number}`}
           reference={order.order_number}
           canManage={canManage}
@@ -196,6 +256,18 @@ export function OrderDetailPage() {
           <CardContent className="text-sm">{order.notes}</CardContent>
         </Card>
       )}
+
+      <RecordPaymentDialog
+        open={paymentDialogOpen}
+        onOpenChange={setPaymentDialogOpen}
+        remainingAmount={remaining}
+        onSubmit={(values) =>
+          recordPayment.mutateAsync(
+            { orderId: order.id, ...values },
+            { onSuccess: () => toast.success('Payment recorded') },
+          )
+        }
+      />
     </div>
   )
 }

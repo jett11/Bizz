@@ -71,13 +71,16 @@ export function useInviteEmployee(businessId: string) {
 export function useUpdateEmployee(businessId: string, id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: Pick<EmployeeInput, 'role' | 'department' | 'phone'>) => {
+    mutationFn: async (
+      input: Pick<EmployeeInput, 'role' | 'department' | 'phone'> & { commission_rate?: number },
+    ) => {
       const { error } = await supabase
         .from('business_memberships')
         .update({
           role: input.role,
           department: input.department || null,
           phone: input.phone || null,
+          ...(input.commission_rate !== undefined ? { commission_rate: input.commission_rate } : {}),
         })
         .eq('id', id)
       if (error) throw error
@@ -99,6 +102,23 @@ export function useSetEmployeeStatus(businessId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['employees', businessId] })
       void queryClient.invalidateQueries({ queryKey: ['team-members', businessId] })
+    },
+  })
+}
+
+export function useUpdateEmployeePermissions(businessId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, modules }: { id: string; modules: Record<string, boolean> }) => {
+      const { error } = await supabase
+        .from('business_memberships')
+        .update({ permissions: { modules } })
+        .eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['employees', businessId] })
+      void queryClient.invalidateQueries({ queryKey: ['my-businesses'] })
     },
   })
 }

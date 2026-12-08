@@ -4,7 +4,13 @@ import { useBusiness } from '@/providers/business-provider'
 import { MODULE_ROUTES, SHARED_MODULE_KEYS } from '@/components/layout/nav-config'
 
 export function useNavItems() {
-  const { currentBusiness } = useBusiness()
+  const { currentBusiness, currentRole, currentPermissions } = useBusiness()
+  const isAdmin = currentRole === 'owner' || currentRole === 'admin'
+
+  function isVisible(moduleKey: string) {
+    if (isAdmin) return true
+    return currentPermissions.modules?.[moduleKey] !== false
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ['nav-modules', currentBusiness?.id],
@@ -33,7 +39,7 @@ export function useNavItems() {
   const catalog = (data?.catalog ?? []).filter((m) => m.key !== 'dashboard' && enabled.has(m.key))
 
   const sharedItems = catalog
-    .filter((m) => SHARED_MODULE_KEYS.includes(m.key))
+    .filter((m) => SHARED_MODULE_KEYS.includes(m.key) && isVisible(m.key))
     .map((m) => ({
       key: m.key,
       label: m.label,
@@ -42,7 +48,7 @@ export function useNavItems() {
     }))
 
   const industryItems = catalog
-    .filter((m) => !SHARED_MODULE_KEYS.includes(m.key))
+    .filter((m) => !SHARED_MODULE_KEYS.includes(m.key) && isVisible(m.key))
     .map((m) => ({
       key: m.key,
       label: m.label,

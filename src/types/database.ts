@@ -54,6 +54,7 @@ export interface BusinessMembership {
   department: string | null
   phone: string | null
   joining_date: string
+  commission_rate: number
   created_at: string
   updated_at: string
 }
@@ -84,6 +85,10 @@ export interface Customer {
   address: string | null
   notes: string | null
   tags: string[]
+  guardian_name: string | null
+  guardian_phone: string | null
+  guardian_email: string | null
+  credit_limit: number | null
   archived_at: string | null
   created_at: string
   updated_at: string
@@ -203,6 +208,7 @@ export interface CustomerMembership {
   ends_on: string
   status: MembershipStatusValue
   order_id: string | null
+  trainer_id: string | null
   created_at: string
   updated_at: string
 }
@@ -340,6 +346,84 @@ export interface Expense {
   description: string | null
   amount: number
   payment_method: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type QuotationStatus = 'draft' | 'sent' | 'accepted' | 'rejected' | 'converted'
+
+export interface QuotationLineItem {
+  description: string
+  quantity: number
+  unit_price: number
+}
+
+export interface Quotation {
+  id: string
+  business_id: string
+  customer_id: string | null
+  quote_number: string
+  title: string
+  items: QuotationLineItem[]
+  subtotal: number
+  discount: number
+  tax: number
+  total: number
+  status: QuotationStatus
+  valid_until: string | null
+  notes: string | null
+  order_id: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type LeadStage = 'new' | 'contacted' | 'qualified' | 'won' | 'lost'
+
+export interface Lead {
+  id: string
+  business_id: string
+  name: string
+  phone: string | null
+  email: string | null
+  source: string | null
+  stage: LeadStage
+  notes: string | null
+  assigned_to: string | null
+  converted_customer_id: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type PaymentMethod = 'cash' | 'upi' | 'card' | 'bank_transfer' | 'other'
+
+export interface Payment {
+  id: string
+  business_id: string
+  order_id: string
+  amount: number
+  method: PaymentMethod
+  reference: string | null
+  notes: string | null
+  received_at: string
+  recorded_by: string | null
+  created_at: string
+}
+
+export type TaskStatus = 'open' | 'in_progress' | 'done' | 'cancelled'
+export type TaskPriority = 'low' | 'medium' | 'high'
+
+export interface Task {
+  id: string
+  business_id: string
+  title: string
+  description: string | null
+  assignee_id: string | null
+  due_date: string | null
+  priority: TaskPriority
+  status: TaskStatus
+  created_by: string | null
   created_at: string
   updated_at: string
 }

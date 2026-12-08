@@ -37,7 +37,7 @@ export function AuthLayout({
             <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Workflow className="size-5" />
             </div>
-            <span className="text-lg font-semibold tracking-tight">Bizloom</span>
+            <span className="text-lg font-semibold tracking-tight">Trelvyn</span>
           </motion.div>
 
           <motion.h1 variants={item} className="text-[1.75rem] font-semibold leading-tight tracking-tight text-foreground">

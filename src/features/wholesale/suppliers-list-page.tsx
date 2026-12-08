@@ -43,6 +43,8 @@ import {
 } from '@/features/wholesale/wholesale-queries'
 import { SupplierFormDialog } from '@/features/wholesale/supplier-form-dialog'
 import { RestockDialog } from '@/features/wholesale/restock-dialog'
+import { useSupplierPayables } from '@/features/finance/payments-queries'
+import { Card, CardContent } from '@/components/ui/card'
 import type { Supplier } from '@/types/database'
 
 function formatMoney(n: number) {
@@ -69,6 +71,7 @@ export function SuppliersListPage() {
 
   const { data: suppliers, isLoading } = useSuppliers(currentBusiness?.id, statusFilter !== 'active')
   const { data: restocks, isLoading: restocksLoading } = useRestocks(currentBusiness?.id)
+  const { data: payables, isLoading: payablesLoading } = useSupplierPayables(currentBusiness?.id)
   const createSupplier = useCreateSupplier(currentBusiness?.id ?? '')
   const updateSupplier = useUpdateSupplier(currentBusiness?.id ?? '', editing?.id ?? '')
   const setArchived = useSetSupplierArchived(currentBusiness?.id ?? '')
@@ -325,6 +328,43 @@ export function SuppliersListPage() {
         />
 
         <DataTablePagination table={table} />
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">Outstanding payables</h2>
+          <p className="text-sm text-muted-foreground">
+            What you owe suppliers, from unpaid and partially paid deliveries.
+          </p>
+        </div>
+        <Card>
+          <CardContent className="space-y-2 pt-6">
+            {payablesLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+            {!payablesLoading && (payables ?? []).length === 0 && (
+              <p className="text-sm text-muted-foreground">Nothing outstanding — all deliveries are paid up.</p>
+            )}
+            {(payables ?? []).map((p) => (
+              <div
+                key={p.supplier_id ?? 'none'}
+                className="flex items-center justify-between border-b border-border-subtle py-2 text-sm last:border-0"
+              >
+                <div>
+                  <p className="font-medium">{p.supplier_name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {p.restockCount} unpaid/partial {p.restockCount === 1 ? 'delivery' : 'deliveries'}
+                  </p>
+                </div>
+                <p className="font-semibold text-destructive">{formatMoney(p.outstanding)}</p>
+              </div>
+            ))}
+            {(payables ?? []).length > 0 && (
+              <div className="flex justify-between border-t border-border pt-2 text-sm font-semibold">
+                <span>Total payable</span>
+                <span>{formatMoney((payables ?? []).reduce((s, p) => s + p.outstanding, 0))}</span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <div className="space-y-4">
